@@ -1,6 +1,9 @@
 import * as config from "./config.js";
-import { StartupAnimation } from "./sequences/startup_animation.js"; 
+import { Startup_Module } from "./modules/startup.js";
+import { Lobby_Module } from "./modules/lobby.js"; 
+import { GettingStartedInfo_Module } from "./modules/gettingstartedinfo.js"; 
 
+// based on the status of the application
 export class StageManager {
     constructor( context ) {
         this.ctx = context;
@@ -12,12 +15,22 @@ export class StageManager {
 
         switch(this.nextact) {
             case "startup":
-                sequence = new StartupAnimation(this.ctx);
+                sequence = new Startup_Module(this.ctx);
                 this.nextact = "lobby";
                 break;
+            case "lobby":
+                sequence = new Lobby_Module(this.ctx);
+                this.nextact = "info_screen";
+                break;
+            case "info_screen":
+                sequence = new GettingStartedInfo_Module(this.ctx);
+                this.nextact = undefined;
+                break;
             default:
+                sequence = undefined;
             }
 
         return sequence;
     }
- }
+
+}

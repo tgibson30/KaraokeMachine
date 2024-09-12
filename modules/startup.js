@@ -1,8 +1,8 @@
-import { VERSION, DEBUG_MODE } from "../config.js";
+import { VERSION, DEBUG_MODE, FONT } from "../config.js";
 
 var self;
 let ctx;
-let font = "Arial";
+let font = FONT;
 let lasttime;
 let timer = 0;
 let phase = "fade_in";
@@ -11,7 +11,6 @@ let title_opacity = 0;
 let peripheral_opacity = 0;
 let speedmultiplier = 10;
 let title_fadein_request;
-let sinewave_playback_request;
 let peripheralsdrawn = false;
 let waveset = [
     {step: 0, wavelen: 1000, amp: 170, speed:300/1000, opacity: 0, plotdensity: 1}
@@ -20,13 +19,15 @@ let waveset = [
     ,{step: 0, wavelen: 1000, amp: -50, speed:60/1000, opacity: 0, plotdensity: 1}
     ]
 
-export class StartupAnimation {
+export class Startup_Module {
     constructor( context ) {
-        if (DEBUG_MODE) console.log("Playing startup animation");
+        this.moduleType = "Startup_Module";
+        //if (DEBUG_MODE) console.log("Playing module: " + this.moduleType);
+
         ctx = context;
         self = this;
         title_fadein_request = window.requestAnimationFrame(self.title_fadein);
-        this.animationComplete = false;
+        this.moduleComplete = false;
     }
 
     title_fadein(timestamp) {
@@ -40,13 +41,15 @@ export class StartupAnimation {
     
         if (title_opacity > 1) {
             window.cancelAnimationFrame(title_fadein_request);
-            sinewave_playback_request = window.requestAnimationFrame(self.sinewave);
+            //sinewave_playback_request = window.requestAnimationFrame(self.sinewave);
+            window.requestAnimationFrame(self.sinewave);
         } else {
             window.requestAnimationFrame(self.title_fadein);
         }
     }
 
     drawTitle (opacity) {
+        ctx.save();
         let x = ctx.canvas.width/4;
         let y = ctx.canvas.height/2;
         let text = "Karaoke Machine"
@@ -58,9 +61,9 @@ export class StartupAnimation {
         ctx.fillText(text, x, y);
         
         ctx.shadowBlur=10;
-        //ctx.strokeText(text,x, y);
         ctx.fillStyle = "rgba(255, 255, 255, " + opacity + ")"; 
         ctx.fillText(text,x, y);
+        ctx.restore();
     }
 
     peripherals_fadein(timestamp) {
@@ -93,6 +96,7 @@ export class StartupAnimation {
     }
 
     plotSine(xOffset, wavelength, amplitude, opacity) {
+        ctx.save();
         let width = ctx.canvas.width;
         let height = ctx.canvas.height;
         let frequency = (2*Math.PI)/wavelength
@@ -109,6 +113,7 @@ export class StartupAnimation {
             x++;
         }
         ctx.stroke();
+        ctx.restore();
     }
 
     dotSine(xOffset, wavelength, amplitude, opacity, plotdensity) {
@@ -127,7 +132,8 @@ export class StartupAnimation {
         }
     }
 
-    drawPoint(x,y,opacity) {            
+    drawPoint(x,y,opacity) {    
+        ctx.save();        
         var radius = 2.5;
         ctx.beginPath();
 
@@ -136,6 +142,7 @@ export class StartupAnimation {
 
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
     }
 
     sinewave(timestamp) {
@@ -166,8 +173,8 @@ export class StartupAnimation {
             title_opacity -= diff;
             self.drawTitle(title_opacity);
             if (title_opacity <= 0) {
-                self.animationComplete = true;
-                if (DEBUG_MODE) console.log("Startup animation complete");
+                self.moduleComplete = true;
+                //if (DEBUG_MODE) console.log("Module complete: Startup");
             }
         }
     
@@ -182,7 +189,9 @@ export class StartupAnimation {
         
         if (timer >= 5000 && phase == "fade_in") phase = "fade_out";
         
-        if (!self.animationComplete) window.requestAnimationFrame(self.sinewave);
+        if (!self.moduleComplete) window.requestAnimationFrame(self.sinewave);
+        //if (DEBUG_MODE && self.moduleComplete) console.log("Module complete: Startup");
     }
 
+    update() {};
 }
