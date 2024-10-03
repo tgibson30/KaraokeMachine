@@ -1,4 +1,4 @@
-import { VERSION, DEBUG_MODE, FONT } from "../config.js";
+import { VERSION, DEBUG_MODE, FONT } from "../../../config.js";
 
 var self;
 let ctx;
@@ -50,9 +50,9 @@ export class Startup_Module {
 
     drawTitle (opacity) {
         ctx.save();
+        let text = "Karaoke Machine"
         let x = ctx.canvas.width/4;
         let y = ctx.canvas.height/2;
-        let text = "Karaoke Machine"
         ctx.font="10rem "+font;
         ctx.shadowColor="black";
 

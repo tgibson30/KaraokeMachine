@@ -1,4 +1,4 @@
-import { DEBUG_MODE, FONT } from "../config.js";
+import { DEBUG_MODE, FONT } from "../../../config.js";
 
 // based on the status of the application
 export class GettingStartedInfo_Module {
@@ -45,13 +45,13 @@ export class GettingStartedInfo_Module {
         if (this.subanimation_complete && !this.finalizeModule) {
             if (this.phase <= 0) {
                 this.phase = 1;
-                this.subanimation_duration = 5400;
+                this.subanimation_duration = 4000;
             } else if (this.phase <= 1) {
                 this.phase = 2;
-                this.subanimation_duration = 6500;
+                this.subanimation_duration = 4500;
             } else if (this.phase <= 2) {
                 this.phase = 3;
-                this.subanimation_duration = 6000;
+                this.subanimation_duration = 4500;
             }
             this.subanimation_complete = false;
             this.subanimation_fadein = true;
@@ -107,8 +107,8 @@ export class GettingStartedInfo_Module {
         const subanimation_fadeintime = 500;
         const subanimation_fadeouttime = 500;
         const subanimation_prefadeinpause = 1000;
-        const subanimation_postfadeinpause = 1000; //this.subanimation_duration * 0.2;
-        const subanimation_prefadeoutpause = 2000; //this.subanimation_duration * 0.2;
+        const subanimation_postfadeinpause = 500; //this.subanimation_duration * 0.2;
+        const subanimation_prefadeoutpause = 1000; //this.subanimation_duration * 0.2;
 
         const subanimation_runtime = this.subanimation_duration - (subanimation_prefadeinpause + subanimation_fadeintime + subanimation_postfadeinpause + subanimation_prefadeoutpause + subanimation_fadeouttime);
         

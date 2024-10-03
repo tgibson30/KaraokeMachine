@@ -1,16 +1,17 @@
-import { DEBUG_MODE, FONT, URL, AUTO_GENERATE_TEST_USERS, MAX_TEST_USERS } from "../config.js";
+import { DEBUG_MODE, FONT, URL, AUTO_GENERATE_TEST_USERS, MAX_TEST_USERS } from "../../../config.js";
 import { QRCode } from "../utilites/qrcode.js";
 
 const users = [];
 
 // based on the status of the application
 export class Lobby_Module {
-    constructor( context ) {
+    constructor( context, serverRequestHandler ) {
         this.moduleType = "Lobby_Module";
+        this.serverRequestHandler = serverRequestHandler;
 
-        const sessioncode = "XJ9";
-        const qrcodepayload = URL + "/" + sessioncode;
-        if (DEBUG_MODE) console.log("Lobby key: " + sessioncode + " QR Code Payload: " + qrcodepayload);
+        const sessionCode = serverRequestHandler.getSessionToken();
+        const qrcodepayload = URL + "/" + sessionCode;
+        if (DEBUG_MODE) console.log("Lobby key: " + sessionCode + " QR Code Payload: " + qrcodepayload);
         
         this.context = context;
         this.screenWidth = context.canvas.width;
@@ -30,7 +31,7 @@ export class Lobby_Module {
         });
 
         this.users = users;
-        this.sessioncode = sessioncode;
+        this.sessionCode = sessionCode;
         this.finalizeModule = false;
         this.moduleComplete = false;
         this.font = FONT;
@@ -88,7 +89,8 @@ export class Lobby_Module {
         ctx.fillText("and enter the code below", -1000, -80 + yOffset);
         
         ctx.font = "8rem " + this.font;
-        ctx.fillText(this.sessioncode, -720, 180 + yOffset);
+        const textWidth = ctx.measureText(this.sessionCode).width;
+        ctx.fillText(this.sessionCode, -550 - textWidth/2, 180 + yOffset);
 
         ctx.font = "4.5rem " + this.font;
         ctx.fillText("Scan the code below", 150, -300 + yOffset);
