@@ -1,26 +1,23 @@
-import { DEBUG_MODE, FONT, URL, AUTO_GENERATE_TEST_USERS, MAX_TEST_USERS } from "../../../config.js";
+import { DEBUG_MODE, FONT, BASE_URL, AUTO_GENERATE_TEST_USERS, MAX_TEST_USERS } from "../../shared/settings.js";
 import { QRCode } from "../utilites/qrcode.js";
-
-const users = [];
 
 // based on the status of the application
 export class Lobby_Module {
-    constructor( context, serverRequestHandler ) {
+    constructor(params) {
         this.moduleType = "Lobby_Module";
-        this.serverRequestHandler = serverRequestHandler;
 
-        const sessionCode = serverRequestHandler.getSessionToken();
-        const qrcodepayload = URL + "/" + sessionCode;
-        if (DEBUG_MODE) console.log("Lobby key: " + sessionCode + " QR Code Payload: " + qrcodepayload);
+        const sessionToken = params.sessionToken;
+        const qrcodepayload = BASE_URL + "/qrcode/sessionToken/" + sessionToken;
+        if (DEBUG_MODE) console.log(`Lobby key: ${sessionToken}, QR Code Payload: ${qrcodepayload}`);
         
-        this.context = context;
-        this.screenWidth = context.canvas.width;
-        this.screenHeight = context.canvas.height;
+        this.ctx = params.ctx;
+        this.screenWidth = this.ctx.canvas.width;
+        this.screenHeight = this.ctx.canvas.height;
         this.QRCodePositionX = this.screenWidth/2 + 190;
         this.QRCodePositionY = this.screenHeight/2 - 180;
         this.QRCodeSize = 600;
 
-        this.QRCode = new QRCode(this.context,
+        this.QRCode = new QRCode(this.ctx,
         {text: qrcodepayload,
         x: this.QRCodePositionX,
         y: this.QRCodePositionY,
@@ -30,20 +27,21 @@ export class Lobby_Module {
         colorLight : "#FFFFFF",
         });
 
-        this.users = users;
-        this.sessionCode = sessionCode;
+        this.displayedUserClientIdList = [];
+        this.displayedUserObjectList = [];
+        this.sessionToken = sessionToken;
         this.finalizeModule = false;
         this.moduleComplete = false;
         this.font = FONT;
         this.fadein = true;
         this.fadeout = false;
         this.opacity = 0;
-        this.lastUserGeneratedTime;
+        this.lastCheckTime;
         this.endbuffertime = 3000;
     }
 
-    update(timestamp,timedelta) {
-        let ctx = this.context;
+    update( timestamp, timedelta ) {
+        let ctx = this.ctx;
         
         if (this.opacity < 1 && this.fadein) this.opacity += timedelta/900;
         else if (this.fadein) this.fadein = false;
@@ -83,14 +81,14 @@ export class Lobby_Module {
         ctx.fillText("Join at ", -1000, -300 + yOffset);
 
         ctx.font = "3rem " + this.font;
-        ctx.fillText(URL, -1000, -210 + yOffset);
+        ctx.fillText(BASE_URL, -1000, -210 + yOffset);
 
         ctx.font = "4.5rem " + this.font;
         ctx.fillText("and enter the code below", -1000, -80 + yOffset);
         
         ctx.font = "8rem " + this.font;
-        const textWidth = ctx.measureText(this.sessionCode).width;
-        ctx.fillText(this.sessionCode, -550 - textWidth/2, 180 + yOffset);
+        const textWidth = ctx.measureText(this.sessionToken).width;
+        ctx.fillText(this.sessionToken, -550 - textWidth/2, 180 + yOffset);
 
         ctx.font = "4.5rem " + this.font;
         ctx.fillText("Scan the code below", 150, -300 + yOffset);
@@ -124,25 +122,37 @@ export class Lobby_Module {
         ctx.restore();
     }
 
-    // TODO: For now this function will just randomly generate users to simulate users logging into
-    // the application. Come later and implement an actual api to check for new users on the server
     checkForNewUsers(timestamp) {
+        if (this.lastUserGeneratedTime === undefined) this.lastCheckTime = timestamp;
 
-        if (this.lastUserGeneratedTime === undefined) {
-            this.lastUserGeneratedTime = timestamp;
-            return;
-        }
-
-        if (((timestamp - this.lastUserGeneratedTime) > 2000) && (users.length < MAX_TEST_USERS)) {
-            let user = new User();
-
-            if (AUTO_GENERATE_TEST_USERS && DEBUG_MODE) console.log("User auto generated: " + user.username);
-        
-            if(users.length >= MAX_TEST_USERS) {
-                this.finalizeModule = true;
-                if (DEBUG_MODE) console.log("Finalizing module: " + this.moduleType);
+        //if ((timestamp - this.lastUserGeneratedTime) > 200) {
+            const newUsers = [];
+            for (let i = 0; i < USERLIST.length; i++) {
+                if (this.displayedUserClientIdList.indexOf(USERLIST[i].clientId) === -1) {
+                    this.displayedUserClientIdList.push(USERLIST[i].clientId);
+                    this.displayedUserObjectList.push(new UserIcon(USERLIST[i].userData, this.displayedUserClientIdList.length));
+                    newUsers.push(USERLIST[i].clientId);
+                }
             }
             this.lastUserGeneratedTime = timestamp;
+        //}
+
+        // if (((timestamp - this.lastUserGeneratedTime) > 2000) && (users.length < MAX_TEST_USERS)) {
+        //     if (AUTO_GENERATE_TEST_USERS) {
+        //         let user = new User();
+        //         if (DEBUG_MODE) console.log("User auto generated: " + user.username);
+        //     }
+
+        //     if (users.length >= MAX_TEST_USERS) {
+        //         this.finalizeModule = true;
+        //         if (DEBUG_MODE) console.log("Finalizing module: " + this.moduleType);
+        //     }
+        //     this.lastUserGeneratedTime = timestamp;
+        // }
+
+        if (RUNSESSION && !this.finalizeModule) {
+            this.finalizeModule = true;
+            if (DEBUG_MODE) console.log("Finalizing module: " + this.moduleType);
         }
     }
 
@@ -153,28 +163,23 @@ export class Lobby_Module {
         ctx.save();
         ctx.translate(xOffset, divHeight/2);
 
-        for (let user of users) user.update(ctx,timedelta,opacity,this.font);
+        for (let userIcon of this.displayedUserObjectList) userIcon.update(ctx,timedelta,opacity,this.font);
         
         ctx.restore();
     }
  }
 
- class User {
-    constructor( ) {
-        const userid = users.length + 1;
-        const username = "User " + userid;
-        
-        this.userid = userid;
-        this.username = username;
+ class UserIcon {
+    constructor(userData, position) {
+        this.userPos = position;
+        this.name = (userData.name.length > 6)?userData.name.slice(0,6)+"...":userData.name;
         this.iconColor = "rgba(" + Math.floor(255*Math.random()) + "," + Math.floor(255*Math.random()) + "," + Math.floor(255*Math.random());
-        this.x = (userid-1)*150;
+        this.x = (this.userPos-1)*150;
         this.tx = this.x;
         this.y = 0;
         this.target_radius = 50;
         this.time = 0;
         this.bouncefactor = 0.75;
-
-        users.push(this);
     }
 
     update(ctx,delta,opacity,font) {
@@ -199,8 +204,14 @@ export class Lobby_Module {
         ctx.closePath();
 
         ctx.fillStyle = "rgba(255, 255, 255, " + opacity + ")";
+
         ctx.font = "4.5rem " + font;
-        ctx.fillText(this.userid, -20, 22);
+        let textWidth = ctx.measureText(this.name.charAt(0)).width;
+        ctx.fillText(this.name.charAt(0), -textWidth/2, 25);
+
+        ctx.font = "2rem " + font;
+        textWidth = ctx.measureText(this.name).width;
+        ctx.fillText(this.name, -textWidth/2, 90);
 
         ctx.restore();
     }

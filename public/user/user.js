@@ -1,0 +1,151 @@
+import { loadSessionVariables, saveSessionVariables } from "../shared/utilities.js";
+import { DEBUG_MODE, BASE_URL } from "../shared/settings.js";
+import { authenticateSpotifyUser, getSpotifyWebToken } from "./Spotify/UserAuthentication.js";
+import { UserServer } from "./user_server.js";
+
+let server;
+let initializePending = true;
+let continueLoop = true;
+let stopRequest = false;
+let errFlag = false;
+let errMsg = "";
+
+const sessionVars = loadSessionVariables();
+
+const rootElem = document.getElementById("root");
+const headerElem = document.createElement("H1");
+headerElem.innerText = "Karaoke Machine Client";
+rootElem.appendChild(headerElem);
+
+const form = document.createElement("form");
+const nameLabel = document.createElement("label");
+nameLabel.setAttribute("for","name");
+nameLabel.innerText = "Name "
+form.appendChild(nameLabel);
+const nameInput = document.createElement("input");
+nameInput.setAttribute("id","name");
+nameInput.setAttribute("type","text");
+form.appendChild(nameInput);
+rootElem.appendChild(form);
+
+const connectButton = document.createElement("button");
+connectButton.innerText = "Connect!";
+connectButton.addEventListener("click", (e) => {
+    const name = nameInput.value;
+    saveSessionVariables({name:name});
+    server = new UserServer({name:name});
+
+    connectButton.disabled = true;
+    connectButton.innerText = "Connected!";
+
+    // start the loop with the first iteration
+    window.requestAnimationFrame(loop);
+})
+rootElem.appendChild(connectButton);
+
+const startButton = document.createElement("button");
+startButton.innerText = "Start!";
+startButton.disabled = true;
+startButton.addEventListener("click", (e) => {
+     server?.sendRequest("StartSession");
+ })
+rootElem.appendChild(startButton);
+
+const masterButton = document.createElement("button");
+masterButton.innerText = "Karaoke Master";
+if (sessionVars.master) {
+    masterButton.innerText = "You're Master!";
+    masterButton.disabled = true;
+}
+masterButton.addEventListener("click", (e) => {
+    saveSessionVariables({master:true});
+    startButton.disabled = false;
+    if (!sessionVars.spotifyRequestToken) spotifyConnect.disabled = false;
+    masterButton.innerText = "You're Master!";
+    masterButton.disabled = true;
+ })
+rootElem.appendChild(masterButton);
+
+const spotifyConnect = document.createElement("button");
+if (sessionVars.master && sessionVars.spotifyRequestToken) {
+    spotifyConnect.disabled = true;
+    spotifyConnect.innerText = "Spotify Connected!";
+} else {
+    spotifyConnect.innerText = "Connect to Spotify";
+}
+spotifyConnect.addEventListener("click", (e) => {
+    authenticateSpotifyUser();
+ })
+rootElem.appendChild(spotifyConnect);
+
+// check session variables 
+if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a session vars saved, reconnect using saved session info
+    if (DEBUG_MODE) console.log("An existing session detected on this client. Saved session information reloaded.")
+    server = new UserServer({name:sessionVars.name})
+    
+    connectButton.disabled = true;
+    connectButton.innerText = "Connected!";
+    
+    nameInput.value = sessionVars.name;
+    nameInput.disabled = true;
+
+    if (sessionVars.master) {
+        startButton.disabled = false;
+        if(!sessionVars.spotifyRequestToken) spotifyConnect.disabled = false;
+    };
+
+    // if we are landing on this page from the Spotify authentication page, check the code in the URL. Request and send the token to the server
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("code") && !sessionVars.spotifyRequestToken) {
+        const webToken = await getSpotifyWebToken();
+        if (webToken) {
+            if (DEBUG_MODE) console.log("Spotify web token successfully generated and sent to server");
+            saveSessionVariables({spotifyRequestToken:webToken});
+            server.sendRequest("SpotifyWebToken",webToken);
+            spotifyConnect.disabled = true;
+        } else {
+            if (DEBUG_MODE) console.log("There was an issue generating the web token");
+        }
+        //document.location = BASE_URL;
+    }
+    //window.requestAnimationFrame(loop);
+}
+
+
+let lasttime;
+let timedelta;
+
+function loop (timestamp) {
+    if (!lasttime) lasttime = timestamp;
+
+    if (server.initialized() && initializePending) {
+       // nowPlaying = server.requestNextModule();
+        if (server.error()) signalError(server.errorMsg());
+        initializePending = false;
+        //continueLoop = false;
+    }
+
+    if (server.error()) {
+        signalError(server.errorMsg());
+        if (DEBUG_MODE) console.log("Error detected from server! ",server.errorMsg());
+    } else if (server.stopProgram()) {
+        stopRequest = true;
+        if (DEBUG_MODE) console.log("Stop signal detected from server!");
+    }
+
+    if (continueLoop) window.requestAnimationFrame(loop);
+    else {
+        // document.cookie = "karaokemachine=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+        // if (DEBUG_MODE) console.log("Cookies Cleared");
+        if (DEBUG_MODE) console.log("End of code reached");
+    };
+
+    lasttime = timestamp;
+}
+
+function signalError(errMsg) {
+    errFlag = true;
+    if (DEBUG_MODE) console.log( "Error:", errMsg );
+    stopRequest = true;
+    continueLoop = false;
+}

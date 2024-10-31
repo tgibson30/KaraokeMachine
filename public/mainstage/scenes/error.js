@@ -1,11 +1,11 @@
-import { FONT } from "../../../config.js";
+import { FONT } from "../../shared/settings.js";
 
 export class Error_Module {
-    constructor( context, errMsg ) {
+    constructor(params) {
         this.moduleType = "Error_Module";
-        this.context = context;
-        this.screenWidth = context.canvas.width;
-        this.screenHeight = context.canvas.height;
+        this.ctx = params.ctx;
+        this.screenWidth = this.ctx.canvas.width;
+        this.screenHeight = this.ctx.canvas.height;
 
         this.finalizeModule = false;
         this.moduleComplete = false;
@@ -15,16 +15,18 @@ export class Error_Module {
         this.opacity = 0;
         this.endbuffertime = 3000;
 
-        this.errMsg = errMsg;
+        this.errMsg = params.errMsg;
     }
 
     update(timestamp,timedelta) {
-        let ctx = this.context;
+        let ctx = this.ctx;
         
         if (this.opacity < 1 && this.fadein) this.opacity += timedelta/900;
         else if (this.fadein) this.fadein = false;
 
         this.drawScreen(ctx, this.opacity);
+
+        if (this.opacity >= 1) this.moduleComplete = true;
     }
 
     drawScreen(ctx, alpha) {

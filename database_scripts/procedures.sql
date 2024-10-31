@@ -149,3 +149,22 @@ DETERMINISTIC
 BEGIN
    DELETE FROM ClientConnections WHERE (ClientId = _clientId and ClientKey > 0);
 END;
+
+DROP PROCEDURE IF EXISTS SetSpotifyWebToken;
+CREATE PROCEDURE SetSpotifyWebToken(_sessionToken varchar(4), _webToken varchar(500))
+DETERMINISTIC
+BEGIN
+   UPDATE Sessions
+   SET SpotifyWebToken = _webToken
+   WHERE (SessionToken = _sessionToken);
+END;
+
+DROP FUNCTION IF EXISTS GetSpotifyWebToken;
+CREATE FUNCTION GetSpotifyWebToken(_sessionToken varchar(4)) RETURNS varchar(500)
+DETERMINISTIC
+BEGIN
+   DECLARE _webToken varchar(500);
+   SELECT SpotifyWebToken INTO _webToken FROM Sessions WHERE SessionToken = _sessionToken;
+
+   RETURN _webToken;
+END;

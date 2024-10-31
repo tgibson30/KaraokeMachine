@@ -1,4 +1,4 @@
-import { VERSION, DEBUG_MODE, FONT } from "../../../config.js";
+import { VERSION, DEBUG_MODE, FONT } from "../../shared/settings.js";
 
 var self;
 let ctx;
@@ -20,11 +20,9 @@ let waveset = [
     ]
 
 export class Startup_Module {
-    constructor( context ) {
+    constructor( params ) {
         this.moduleType = "Startup_Module";
-        //if (DEBUG_MODE) console.log("Playing module: " + this.moduleType);
-
-        ctx = context;
+        ctx = params.ctx;
         self = this;
         title_fadein_request = window.requestAnimationFrame(self.title_fadein);
         this.moduleComplete = false;
@@ -41,7 +39,6 @@ export class Startup_Module {
     
         if (title_opacity > 1) {
             window.cancelAnimationFrame(title_fadein_request);
-            //sinewave_playback_request = window.requestAnimationFrame(self.sinewave);
             window.requestAnimationFrame(self.sinewave);
         } else {
             window.requestAnimationFrame(self.title_fadein);
@@ -174,7 +171,6 @@ export class Startup_Module {
             self.drawTitle(title_opacity);
             if (title_opacity <= 0) {
                 self.moduleComplete = true;
-                //if (DEBUG_MODE) console.log("Module complete: Startup");
             }
         }
     
@@ -190,7 +186,6 @@ export class Startup_Module {
         if (timer >= 5000 && phase == "fade_in") phase = "fade_out";
         
         if (!self.moduleComplete) window.requestAnimationFrame(self.sinewave);
-        //if (DEBUG_MODE && self.moduleComplete) console.log("Module complete: Startup");
     }
 
     update() {};

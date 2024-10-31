@@ -4,7 +4,8 @@ CREATE TABLE Sessions (
     SessionToken varchar(4) NOT NULL,
     StartTime datetime NOT NULL,
     EndTime datetime,
-    Status varchar(20) NOT NULL
+    Status varchar(20) NOT NULL,
+    SpotifyWebToken varchar(500)
 );
 
 DROP TABLE IF EXISTS ClientConnections;

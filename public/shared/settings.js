@@ -1,0 +1,10 @@
+export const VERSION = "v1.0.0";
+export const DEBUG_MODE = true;
+export const DEVELOPER_MODE = true;
+export const FONT = "Arial";
+export const PORT = 3000;
+export const SERVER_PORT = 8080;
+//export const URL = "http://obsidian.local:8080/karaokemachine";
+export const BASE_URL = "http://localhost:3000/karaokemachine";
+export const AUTO_GENERATE_TEST_USERS = false;
+export const MAX_TEST_USERS  = 5;
