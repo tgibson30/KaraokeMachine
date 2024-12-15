@@ -1,7 +1,8 @@
-import { Startup_Module } from "../scenes/startup.js";
-import { Lobby_Module } from "../scenes/lobby.js";
-import { GettingStartedInfo_Module } from "../scenes/gettingstartedinfo.js";
-import { Error_Module } from "../scenes/error.js";
+import { Startup_Module } from "./scenes/startup.js";
+import { Lobby_Module } from "./scenes/Lobby.js";
+import { GettingStartedInfo_Module } from "./scenes/GettingStartedInfo.js";
+import { DiscoverNewMusic_Module } from "./scenes/DiscoverNewMusic.js";
+import { Error_Module } from "./scenes/Error.js";
 
 export function getModuleObj(moduleStr, params) {
     let moduleObj = undefined;
@@ -15,6 +16,9 @@ export function getModuleObj(moduleStr, params) {
             break;
         case "info_screen":
             moduleObj = new GettingStartedInfo_Module(params);
+            break;
+        case "discover_new_music":
+            moduleObj = new DiscoverNewMusic_Module(params);
             break;
         case "error":
             moduleObj = new Error_Module(params);

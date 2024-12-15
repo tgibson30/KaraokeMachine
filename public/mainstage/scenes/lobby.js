@@ -1,4 +1,5 @@
-import { DEBUG_MODE, FONT, BASE_URL, AUTO_GENERATE_TEST_USERS, MAX_TEST_USERS } from "../../shared/settings.js";
+import { DEBUG_MODE, FONT, BASE_URL, DEFAULT_VOLUME } from "../../shared/settings.js";
+import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { QRCode } from "../utilites/qrcode.js";
 
 // based on the status of the application
@@ -38,28 +39,23 @@ export class Lobby_Module {
         this.opacity = 0;
         this.lastCheckTime;
         this.endbuffertime = 3000;
-    }
-
-    update( timestamp, timedelta ) {
-        let ctx = this.ctx;
         
-        if (this.opacity < 1 && this.fadein) this.opacity += timedelta/900;
-        else if (this.fadein) this.fadein = false;
-        if (this.opacity > 0 && this.fadeout) this.opacity -= timedelta/600;
-        this.drawScreen(ctx, this.opacity);
+        AUDIO_PLAYER = new Audio(`${BASE_URL}/tracks?id=${AUDIO_NOW_PLAYING.trackId}`);
+        this.trackFadeInTime = 3000;
+        AUDIO_PLAYER.volume = 0;
+        this.canPlayTrack = false;
+        AUDIO_PLAYER.addEventListener("canplaythrough", () => this.canPlayTrack = true);
+        this.canAutoStart = true;
 
-        this.checkForNewUsers(timestamp);
-        this.updateUserIcons(ctx,timedelta,this.opacity);
-
-        if (this.finalizeModule == true) {
-            if (this.endbuffertime <= 0) {
-                if (this.fadeout == false) this.fadeout = true;
-                if (this.opacity <= 0) this.moduleComplete = true;
-            } else this.endbuffertime -= timedelta;
-        }
+        this.trackTitle = AUDIO_NOW_PLAYING.title;
+        this.trackAuthor = AUDIO_NOW_PLAYING.author;
+        this.trackAlbumArt = new Image();
+        this.trackAlbumArt.src = AUDIO_NOW_PLAYING.albumArtURL;
+        this.musicCardPhase = 0;
+        this.easeInFunc = (t) => 1 - (1 - t) * (1 - t);
     }
 
-    drawScreen(ctx, alpha) {
+    drawScreen(ctx, alpha, timedelta) {
         ctx.clearRect(0,0,this.screenWidth,this.screenHeight);
 
         // draw the QR code
@@ -107,25 +103,38 @@ export class Lobby_Module {
         const xOffset = 0;
         const divWidth = this.screenWidth - xOffset
         const divHeight = 200;
-        const joinBannerOpacity = 0.25 * alpha;
         ctx.save();
         ctx.translate(-this.screenWidth/2, -this.screenHeight/2); // undo the original transformation really quick
         ctx.translate(divWidth/2 + xOffset, divHeight/2 + 0);
-        ctx.fillStyle = "rgba(155, 155, 155, " + joinBannerOpacity + ")"; 
+        const gradient = ctx.createLinearGradient(0, -divHeight, 0, divHeight);
+
+        gradient.addColorStop(0, "rgb(255,140,0)");
+        gradient.addColorStop(0.55*alpha, "black");
+        ctx.fillStyle = gradient;
         ctx.fillRect(-divWidth/2,-divHeight/2,divWidth,divHeight);
 
         ctx.font = "4.5rem " + this.font;
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")"; 
         ctx.fillText("Joined |", -divWidth/2 + 100, 20);
-
         ctx.restore();
+
+        if (alpha >= 1) { 
+            if (this.musicCardPhase < 1) this.musicCardPhase += timedelta*(1/1000);
+            const u = this.easeInFunc(this.musicCardPhase);
+            const musicCardY = (-450 * u + 1000);
+            this.drawMusicCard(ctx, -1050, musicCardY, this.musicCardPhase);
+        }
+
+        this.updateUserIcons(ctx, timedelta, alpha);
+
+        if (!USER_INTERACTION_SET) ClickToStart_Overlay(ctx, alpha);
+
         ctx.restore();
     }
 
     checkForNewUsers(timestamp) {
         if (this.lastUserGeneratedTime === undefined) this.lastCheckTime = timestamp;
 
-        //if ((timestamp - this.lastUserGeneratedTime) > 200) {
             const newUsers = [];
             for (let i = 0; i < USERLIST.length; i++) {
                 if (this.displayedUserClientIdList.indexOf(USERLIST[i].clientId) === -1) {
@@ -135,20 +144,6 @@ export class Lobby_Module {
                 }
             }
             this.lastUserGeneratedTime = timestamp;
-        //}
-
-        // if (((timestamp - this.lastUserGeneratedTime) > 2000) && (users.length < MAX_TEST_USERS)) {
-        //     if (AUTO_GENERATE_TEST_USERS) {
-        //         let user = new User();
-        //         if (DEBUG_MODE) console.log("User auto generated: " + user.username);
-        //     }
-
-        //     if (users.length >= MAX_TEST_USERS) {
-        //         this.finalizeModule = true;
-        //         if (DEBUG_MODE) console.log("Finalizing module: " + this.moduleType);
-        //     }
-        //     this.lastUserGeneratedTime = timestamp;
-        // }
 
         if (RUNSESSION && !this.finalizeModule) {
             this.finalizeModule = true;
@@ -157,15 +152,87 @@ export class Lobby_Module {
     }
 
     updateUserIcons(ctx,timedelta,opacity) {
+        const screenWidth = ctx.canvas.width;
+        const screenHeight = ctx.canvas.height;
         const xOffset = 450;
         const divHeight = 200;
 
         ctx.save();
+        ctx.translate(-screenWidth/2, -screenHeight/2);
         ctx.translate(xOffset, divHeight/2);
 
         for (let userIcon of this.displayedUserObjectList) userIcon.update(ctx,timedelta,opacity,this.font);
         
         ctx.restore();
+    }
+
+    drawMusicCard(ctx, x, y, alpha) {
+        const imageSize = 140;
+        const minRectSize = 600;
+        const textWidth = Math.max(ctx.measureText(this.trackTitle).width/2, ctx.measureText(this.trackAuthor).width/2);
+        const rectWidth = Math.max(textWidth + imageSize + 180, minRectSize);
+
+        ctx.save();
+        ctx.translate(x,y);
+
+        ctx.beginPath();
+        ctx.roundRect(0, 0, rectWidth, 180, 20);
+        ctx.fillStyle = "rgba(50, 50, 50, " + alpha + ")";
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(18, 18, imageSize, imageSize, 20);
+        //ctx.clip();
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(this.trackAlbumArt, 18, 18, imageSize, imageSize);
+        ctx.restore();
+
+        ctx.font = "2.5rem " + this.font;
+        ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")";
+        ctx.fillText(this.trackTitle, 190, 80);
+        ctx.font = "1.75rem " + this.font;
+        ctx.fillText(this.trackAuthor, 190, 125);
+
+        ctx.restore();
+    }
+
+    update(timestamp, timedelta) {
+        const ctx = this.ctx;
+
+        if ( USER_INTERACTION_SET && AUDIO_PLAYER.paused && this.canAutoStart ) {
+            AUDIO_PLAYER.play();
+            this.canAutoStart = false;
+        } else if (this.canPlayTrack && AUDIO_PLAYER.volume < .5) {
+            AUDIO_PLAYER.volume = Math.min(DEFAULT_VOLUME, AUDIO_PLAYER.volume+(1/this.trackFadeInTime)*timedelta);
+        }
+        
+        if (AUDIO_PLAYER.currentTime >= AUDIO_PLAYER.duration) {
+            AUDIO_PLAYER.currentTime = 0;
+            AUDIO_PLAYER.play();
+        }
+        
+        if (this.opacity < 1 && this.fadein) {
+            this.opacity += timedelta/900;
+            if (this.opacity > 1) this.opacity = 1;
+        } else if (this.fadein) this.fadein = false;
+        
+        if (this.opacity > 0 && this.fadeout) {
+            //AUDIO_PLAYER.volume = Math.max(0,AUDIO_PLAYER.volume-(1/600)*timedelta);
+            this.opacity -= timedelta/600;
+            if (this.opacity < 0) this.opacity = 0;
+        }
+
+        this.drawScreen(ctx, this.opacity, timedelta);
+
+        this.checkForNewUsers(timestamp);
+
+        if (this.finalizeModule == true) {
+            if (this.endbuffertime <= 0) {
+                if (this.fadeout == false) this.fadeout = true;
+                if (this.opacity <= 0) this.moduleComplete = true;
+            } else this.endbuffertime -= timedelta;
+        }
     }
  }
 

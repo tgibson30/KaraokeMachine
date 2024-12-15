@@ -1,5 +1,5 @@
 let CURRENTMODULE = ""
-let NEXTMODULE = "lobby"
+let NEXTMODULE = "startup"
 let ERRORFLAG = false;
 let ERRMSG = undefined;
 let CONTINUEPROGRAMFLAG = true;
@@ -19,6 +19,10 @@ class StageManager {
                 break;
             case "info_screen":
                 CURRENTMODULE = "info_screen";
+                NEXTMODULE = "discover_new_music";
+                break;
+            case "discover_new_music":
+                CURRENTMODULE = "discover_new_music";
                 NEXTMODULE = "startup";
                 break;
             case "error":
@@ -54,7 +58,7 @@ class StageManager {
     }
 
     initialize() {
-        NEXTMODULE = "lobby"
+        NEXTMODULE = "startup"
         ERRORFLAG = false;
         ERRMSG = undefined;
         CONTINUEPROGRAMFLAG = true;

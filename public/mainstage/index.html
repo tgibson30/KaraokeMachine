@@ -14,8 +14,12 @@
     </style>
 
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/mainstage/stage.js" type="module" defer></script>
     <script src="/mainstage/sessionVariables.js"></script>
+    <script src="/mainstage/stage.js" type="module" defer></script>
+    <script src="https://sdk.scdn.co/spotify-player.js"></script>
+    <script>
+        window.onSpotifyWebPlaybackSDKReady = () => WEB_PLAYBACK_SDK_READY = true;
+    </script>
 
 </head>
 

@@ -154,9 +154,11 @@ DROP PROCEDURE IF EXISTS SetSpotifyWebToken;
 CREATE PROCEDURE SetSpotifyWebToken(_sessionToken varchar(4), _webToken varchar(500))
 DETERMINISTIC
 BEGIN
-   UPDATE Sessions
-   SET SpotifyWebToken = _webToken
-   WHERE (SessionToken = _sessionToken);
+   IF (BINARY SessionExists(_sessionToken) = BINARY 'true') THEN
+      UPDATE Sessions
+      SET SpotifyWebToken = _webToken
+      WHERE (SessionToken = _sessionToken);
+   END IF;
 END;
 
 DROP FUNCTION IF EXISTS GetSpotifyWebToken;
@@ -167,4 +169,74 @@ BEGIN
    SELECT SpotifyWebToken INTO _webToken FROM Sessions WHERE SessionToken = _sessionToken;
 
    RETURN _webToken;
+END;
+
+DROP PROCEDURE IF EXISTS AddTrack2Cache;
+CREATE PROCEDURE AddTrack2Cache(_trackId varchar(100))
+DETERMINISTIC
+BEGIN
+   INSERT INTO TrackCache (TrackId, Status) VALUES
+   (_trackId,
+   'Requested');
+END;
+
+DROP PROCEDURE IF EXISTS UpdateTrackStatus;
+CREATE PROCEDURE UpdateTrackStatus(_trackId varchar(100), _Status varchar(50))
+DETERMINISTIC
+BEGIN
+   UPDATE TrackCache
+   SET Status = _Status
+   WHERE (TrackId = _trackId);
+END;
+
+DROP FUNCTION IF EXISTS GetTrackStatus;
+CREATE FUNCTION GetTrackStatus(_trackId varchar(100)) RETURNS varchar(50)
+DETERMINISTIC
+BEGIN
+   DECLARE _Status varchar(50);
+   SELECT Status INTO _Status FROM TrackCache WHERE TrackId = _trackId;
+
+   RETURN _Status;
+END;
+
+DROP FUNCTION IF EXISTS CachedTrackExists;
+CREATE FUNCTION CachedTrackExists(_trackId varchar(100)) RETURNS varchar(5)
+DETERMINISTIC
+BEGIN
+   IF EXISTS (SELECT * FROM TrackCache WHERE TrackId = _trackId) THEN
+      RETURN 'true';
+   ELSE
+      RETURN 'false';
+   END IF;
+END;
+
+DROP PROCEDURE IF EXISTS SetSessionMaster;
+CREATE PROCEDURE SetSessionMaster(_sessionToken varchar(4), _clientId varchar(20))
+DETERMINISTIC
+BEGIN
+   IF (BINARY SessionExists(_sessionToken) = BINARY 'true') THEN
+      UPDATE Sessions
+      SET MasterClientId = _clientId
+      WHERE (SessionToken = _sessionToken);
+   END IF;
+END;
+
+DROP FUNCTION IF EXISTS GetLobbyTrack;
+CREATE FUNCTION GetLobbyTrack(_sessionToken varchar(4)) RETURNS varchar(100)
+DETERMINISTIC
+BEGIN
+   DECLARE _TrackId varchar(100);
+   DECLARE _sessionKey int;
+   SELECT LobbyTrackId INTO _TrackId FROM Sessions WHERE SessionToken = _sessionToken;
+   SELECT sessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken LIMIT 1;
+
+   IF (_TrackId IS NULL) THEN
+      SET _TrackId = '0o73cSWmV0YJeHvzDbJDdn'; 
+
+      UPDATE Sessions
+      SET LobbyTrackId = _TrackId
+      WHERE SessionKey = _sessionKey;
+   END IF;
+
+   RETURN _TrackId;
 END;

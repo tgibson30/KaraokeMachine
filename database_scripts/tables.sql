@@ -5,7 +5,9 @@ CREATE TABLE Sessions (
     StartTime datetime NOT NULL,
     EndTime datetime,
     Status varchar(20) NOT NULL,
-    SpotifyWebToken varchar(500)
+    SpotifyWebToken varchar(500),
+    MasterClientId varchar(20),
+    LobbyTrackId varchar(100)
 );
 
 DROP TABLE IF EXISTS ClientConnections;
@@ -17,4 +19,15 @@ CREATE TABLE ClientConnections (
     StartTime datetime NOT NULL,
     EndTime datetime,
     Status varchar(50) NOT NULL
+);
+
+DROP TABLE IF EXISTS TrackCache;
+CREATE TABLE TrackCache (
+    TrackKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    Title varchar(500),
+    Author varchar(500),
+    TrackId varchar(100) NOT NULL,
+    FileName varchar(500),
+    Status varchar(50),
+    ImageURL varchar(1000)
 );

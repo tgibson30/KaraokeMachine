@@ -52,7 +52,7 @@ startButton.addEventListener("click", (e) => {
 rootElem.appendChild(startButton);
 
 const masterButton = document.createElement("button");
-masterButton.innerText = "Karaoke Master";
+masterButton.innerText = "Stage Master";
 if (sessionVars.master) {
     masterButton.innerText = "You're Master!";
     masterButton.disabled = true;
@@ -60,23 +60,23 @@ if (sessionVars.master) {
 masterButton.addEventListener("click", (e) => {
     saveSessionVariables({master:true});
     startButton.disabled = false;
-    if (!sessionVars.spotifyRequestToken) spotifyConnect.disabled = false;
-    masterButton.innerText = "You're Master!";
-    masterButton.disabled = true;
+    if (!sessionVars.spotifyRequestToken) authenticateSpotifyUser();
+    //masterButton.innerText = "You're Master!";
+    //masterButton.disabled = true;
  })
 rootElem.appendChild(masterButton);
 
-const spotifyConnect = document.createElement("button");
-if (sessionVars.master && sessionVars.spotifyRequestToken) {
-    spotifyConnect.disabled = true;
-    spotifyConnect.innerText = "Spotify Connected!";
-} else {
-    spotifyConnect.innerText = "Connect to Spotify";
-}
-spotifyConnect.addEventListener("click", (e) => {
-    authenticateSpotifyUser();
- })
-rootElem.appendChild(spotifyConnect);
+// const spotifyConnect = document.createElement("button");
+// if (sessionVars.master && sessionVars.spotifyRequestToken) {
+//     spotifyConnect.disabled = true;
+//     spotifyConnect.innerText = "Spotify Connected!";
+// } else {
+//     spotifyConnect.innerText = "Connect to Spotify";
+// }
+// spotifyConnect.addEventListener("click", (e) => {
+//     authenticateSpotifyUser();
+//  })
+// rootElem.appendChild(spotifyConnect);
 
 // check session variables 
 if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a session vars saved, reconnect using saved session info
@@ -91,7 +91,7 @@ if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a 
 
     if (sessionVars.master) {
         startButton.disabled = false;
-        if(!sessionVars.spotifyRequestToken) spotifyConnect.disabled = false;
+        //if(!sessionVars.spotifyRequestToken) spotifyConnect.disabled = false;
     };
 
     // if we are landing on this page from the Spotify authentication page, check the code in the URL. Request and send the token to the server
@@ -102,7 +102,7 @@ if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a 
             if (DEBUG_MODE) console.log("Spotify web token successfully generated and sent to server");
             saveSessionVariables({spotifyRequestToken:webToken});
             server.sendRequest("SpotifyWebToken",webToken);
-            spotifyConnect.disabled = true;
+            //spotifyConnect.disabled = true;
         } else {
             if (DEBUG_MODE) console.log("There was an issue generating the web token");
         }
