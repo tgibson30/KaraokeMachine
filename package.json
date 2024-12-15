@@ -1,0 +1,16 @@
+{
+    "name": "karaoke_machine",
+    "version": "1.0.0",
+    "author": "Travis Gibson",
+    "dependencies": {
+        "babel-plugin-transform-react-pug": "^7.0.1",
+        "bootstrap": "^5.3.3",
+        "express": "^4.21.0",
+        "mysql2": "^3.11.3",
+        "pug": "^3.0.3",
+        "react": "^18.3.1",
+        "react-bootstrap": "^2.10.5",
+        "react-dom": "^18.3.1",
+        "socket.io": "^4.8.0"
+    }
+}

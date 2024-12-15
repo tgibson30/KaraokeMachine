@@ -1,13 +1,13 @@
-import { DEBUG_MODE, FONT } from "../../../config.js";
+import { DEBUG_MODE, FONT } from "../../shared/settings.js";
 
 // based on the status of the application
 export class GettingStartedInfo_Module {
-    constructor( context ) {
+    constructor(params) {
         this.moduleType = "GettingStartedInfo_Module";
 
-        this.context = context;
-        this.screenWidth = context.canvas.width;
-        this.screenHeight = context.canvas.height;
+        this.ctx = params.ctx;
+        this.screenWidth = this.ctx.canvas.width;
+        this.screenHeight = this.ctx.canvas.height;
         
         this.phoneScreen_color = {r:50, g:175, b:225};
 
@@ -34,7 +34,7 @@ export class GettingStartedInfo_Module {
 
     update(timestamp,timedelta) {
         this.time += timedelta;
-        let ctx = this.context;
+        let ctx = this.ctx;
         
         if (this.opacity < 1 && this.fadein) this.opacity += timedelta/600;
         else if (this.fadein) this.fadein = false;

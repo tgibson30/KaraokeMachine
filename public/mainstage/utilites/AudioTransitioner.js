@@ -1,0 +1,94 @@
+import { DEBUG_MODE } from "../../shared/settings.js";
+import { getTrackInfo } from "./SpotifyPlayer.js";
+import { asyncDelay } from "./utils.js";
+
+/* assumptions:
+    -- user interaction has been set in the browser
+    -- the source and destination audio types have been initalized with a player object (cannot be undefined)
+*/
+export class AudioTransitioner {
+    constructor(targetAudioType, targetTrackId, params) {
+        this.targetType = targetAudioType;
+        this.targetTrackId = targetTrackId;
+        this.targetVolume = params?.targetVolume?params.targetVolume:1;
+        this.sourceAudioOut = false;
+        this.transitionTime = params?.fadeTime?params.fadeTime:5000;
+        this.pos = params?.pos?params.pos:0;
+        this.complete = false;
+        this.autoPlayPending = true;
+
+        this.volumeDownRange_Spotify = 0;
+        this.currentVolume_Spotify = 0;
+        SPOTIFY_PLAYER.getVolume().then(volume => {
+            this.currentVolume_spotify = volume;
+            this.volumeDownRange_Spotify = volume;
+            this.ready = true;
+        });
+
+        this.volumeDownRange_MP3 = 0;
+        this.currentVolume_MP3 = 0;
+        if (AUDIO_PLAYER) {
+            this.currentVolume_MP3 = AUDIO_PLAYER.volume;
+            this.volumeDownRange_MP3 = AUDIO_PLAYER.volume;
+        }
+
+        AUDIO_NOW_PLAYING = undefined;
+    }
+
+    async update(timedelta) {
+        if (!this.ready || !USER_INTERACTION_SET) return; // wait to hear back from Spotify or if the brower interaction is not set
+
+        if (!this.sourceAudioOut) {
+            if (this.currentVolume_Spotify > 0) {
+                this.currentVolume_Spotify = Math.max(this.currentVolume_Spotify - (2*this.volumeDownRange_Spotify/this.transitionTime)*timedelta, 0);
+                SPOTIFY_PLAYER.setVolume(this.currentVolume_Spotify);
+            }
+
+            if (this.currentVolume_MP3 > 0) {
+                this.currentVolume_MP3 = Math.max(this.currentVolume_MP3 - (2*this.volumeDownRange_MP3/this.transitionTime)*timedelta, 0);
+                if (AUDIO_PLAYER) AUDIO_PLAYER.volume = this.currentVolume_MP3;
+            }
+
+            if (this.currentVolume_Spotify === 0 && this.currentVolume_MP3 === 0) {
+                if (AUDIO_PLAYER) if (!AUDIO_PLAYER.paused) AUDIO_PLAYER.pause();
+                if (await SPOTIFY_PLAYER.isPlaying()) {
+                    await asyncDelay(500);
+                    SPOTIFY_PLAYER.pause();
+                }
+                this.sourceAudioOut = true;
+            }
+        } else {
+            if (this.targetType === "SPOTIFY") {
+                if (this.autoPlayPending && !await SPOTIFY_PLAYER.isPlaying()) {
+                    await asyncDelay(500);
+                    SPOTIFY_PLAYER.playTrack(this.targetTrackId, {pos: this.pos});
+                    AUDIO_NOW_PLAYING = await getTrackInfo(this.targetTrackId);
+                    this.autoPlayPending = false;
+                }
+    
+                if (this.currentVolume_Spotify < this.targetVolume && SPOTIFY_PLAYER.canAdjustVolume) {
+                    this.currentVolume_Spotify = Math.min(this.currentVolume_Spotify + (2*this.targetVolume/this.transitionTime)*timedelta, this.targetVolume);
+                    SPOTIFY_PLAYER.setVolume(this.currentVolume_Spotify);
+                }
+            } else if (this.targetType === "MP3") {
+                if (this.autoPlayPending) {
+                    AUDIO_PLAYER = new Audio(`${BASE_URL}/tracks?id=${this.targetTrackId}`);
+                    AUDIO_PLAYER.volume = 0;
+                    AUDIO_PLAYER.play();
+                    AUDIO_NOW_PLAYING = await getTrackInfo(this.targetTrackId);
+                    this.autoPlayPending = false;
+                }
+    
+                if (this.currentVolume_MP3 < this.targetVolume) {
+                    this.currentVolume_MP3 = Math.min(this.currentVolume_MP3 + (2*this.targetVolume/this.transitionTime)*timedelta, this.targetVolume);
+                    AUDIO_PLAYER.volume = this.currentVolume_MP3;
+                }
+            }
+            
+            if (this.currentVolume_Spotify === this.targetVolume || this.currentVolume_MP3 === this.targetVolume) {
+                if (DEBUG_MODE) console.log("Track fade complete! Now playing track ID: " + this.targetTrackId);
+                this.complete = true;
+            }
+        }
+    }
+}
