@@ -9,10 +9,9 @@ const path = require("path");
 const StageManager = require("./stagemanager");
 const { downloadTrack, splitTrack, moveFile } = require("./trackmanager");
 const { fetchSpotifyMetadata } = require("./spotify");
+const { getSessionModuleParams, startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, setSpotifyWebToken, getSpotifyWebToken, getCachedTrackInfoFromId, setCachedTrackInfo, cachedTrackExists, setSessionMaster, getSessionCurrentModule, getSessionNextModule, getLobbyTrackId, getCachedTrackItem } = require("./SQLQueries");
 
 app.use(express.static(path.join(__dirname, "public")))
-
-const stageManager = new StageManager();
 
 app.get("/KaraokeMachine/mainstage", (req, res) => {
 	res.sendFile(path.join(__dirname, "/public/mainstage/index.html"));
@@ -68,9 +67,9 @@ io.on("connection", (socket) => {
 		}
 	});
 
-	socket.on("NewModuleRequest", (req) => {
+	socket.on("NewModuleRequest", async (req) => {
 		console.log("New Module Request: ", req);
-		let res = stageManager.getNextModule();
+		let res = await stageManager.getNextModule();
 		console.log("New Module Response:", res);
 		socket.emit("ModuleResponse", res);
 	  });
@@ -117,6 +116,9 @@ const sql = mysql.createPool({
 	waitForConnections: true,
     connectionLimit: 10
 })
+global.sql = sql;
+
+let stageManager;
 
 async function initializeConnection(req) {
 	let { clientId, sessionToken, clientType } = req;
@@ -132,6 +134,11 @@ async function initializeConnection(req) {
 				sessionToken = await startNewSession();
 			}
 			console.log("Assigned sessionToken: " + sessionToken);
+			const currentModule = await getSessionCurrentModule(sessionToken);
+			const nextModule = await getSessionNextModule(sessionToken);
+			const currentModuleParamsStr = await getSessionModuleParams(sessionToken);
+			stageManager = new StageManager(sessionToken, {currentModule: currentModule, nextModule: nextModule, currentModuleParamsStr: currentModuleParamsStr, basePlaylistId: req.basePlaylistId});
+
 		} else if (clientType === "user") {
 			const isValidSessionToken = await checkSessionToken(sessionToken);
 			if (!isValidSessionToken) {
@@ -147,7 +154,7 @@ async function initializeConnection(req) {
 		if (clientType === "display") {
 			sessionToken = await startNewSession();
 			console.log("New session token generated: " + sessionToken);
-			stageManager.initialize();
+			stageManager = new StageManager(sessionToken, {basePlaylistId: req.basePlaylistId});
 		}
 
 		const isValidSessionToken = await checkSessionToken(sessionToken);
@@ -163,49 +170,6 @@ async function initializeConnection(req) {
 	}
 
 	return { clientId, sessionToken };
-}
-
-async function startNewSession() {
-	const querystr = "SELECT StartNewSession() AS SessionToken;"
-	const [rows] = await sql.execute(querystr);
-	return rows[0].SessionToken;
-}
-
-async function checkSessionToken(sessionToken) {
-	const querystr = "SELECT SessionExists('" + sessionToken + "') AS SessionExists;"
-	const [rows] = await sql.execute(querystr);
-	if (rows[0].SessionExists === "true") return true;
-	else return false;
-}
-
-async function assignClientId(clientType, sessionToken) {
-	const querystr = "SELECT GenerateClientId('" + clientType + "','" + sessionToken + "') AS ClientId;";
-	const [rows] = await sql.execute(querystr);
-	return rows[0].ClientId;
-}
-
-async function checkClientId(clientId) {
-	const querystr = "SELECT IsValidClientId('" + clientId + "') AS IsValid;";
-	const [rows] = await sql.execute(querystr);
-	if (rows[0].IsValid === "true") return true;
-	else return false;
-}
-
-async function retrieveSessionToken(clientId) {
-	const querystr = `SELECT GetExistingSession('${clientId}') AS SessionToken;`;
-	const [rows] = await sql.execute(querystr);
-	return rows[0].SessionToken;
-}
-
-async function setSpotifyWebToken(sessionToken, webToken) {
-	const querystr = `CALL SetSpotifyWebToken('${sessionToken}','${webToken}');`;
-	await sql.execute(querystr);
-}
-
-async function getSpotifyWebToken(sessionToken) {
-	const querystr = `SELECT GetSpotifyWebToken('${sessionToken}') AS SpotifyWebToken;`;
-	const [rows] = await sql.execute(querystr);
-	return rows[0].SpotifyWebToken;
 }
 
 async function AddTrack2Cache(trackId) {
@@ -239,56 +203,6 @@ async function AddTrack2Cache(trackId) {
 	})
 }
 
-async function getCachedTrackInfoFromId(trackId) {
-	const querystr = `SELECT * FROM TrackCache WHERE TrackId = '${trackId}';`;
-	const [rows] = await sql.execute(querystr);
-
-	const track = {};
-	for (attr in rows[0]) {
-		track[String(attr).charAt(0).toLowerCase() + String(attr).slice(1)] = rows[0][attr];
-	}
-	return track;
-}
-
-async function setCachedTrackInfo(trackId,params) {
-	if (! await cachedTrackExists(trackId)) {
-		const querystr = `CALL AddTrack2Cache('${trackId}');`;
-		await sql.execute(querystr);
-	}
-
-	for (const param in params) {
-		const column = String(param).charAt(0).toUpperCase() + String(param).slice(1).toLowerCase();
-		const querystr = `UPDATE TrackCache SET ${column} = '${params[param]}' WHERE TrackId = '${trackId}'`;
-		await sql.execute(querystr);
-    }
-}
-
-async function cachedTrackExists(trackId) {
-	const querystr = `SELECT CachedTrackExists('${trackId}') AS TrackExists;`;
-	const [rows] = await sql.execute(querystr);
-	if (rows[0].TrackExists === "true") return true;
-	else return false;
-}
-
-async function setSessionMaster(sessionToken, clientId) {
-	const querystr = `CALL SetSessionMaster('${sessionToken}', '${clientId}')`;
-	await sql.execute(querystr);
-}
-
-async function getLobbyTrackId(sessionToken) {
-	const querystr = `SELECT GetLobbyTrack('${sessionToken}') AS LobbyTrackId;`;
-	const [rows] = await sql.execute(querystr);
-
-	return rows[0].LobbyTrackId;
-}
-
-async function getCachedTrackItem(trackId, item) {
-	const querystr = `SELECT ${item} FROM TrackCache WHERE TrackId = '${trackId}';`;
-	const [rows] = await sql.execute(querystr);
-
-	return rows[0][item];
-}
-
 async function prepareServer(socket, sessionToken) {
 	const spotifyWebToken = await getSpotifyWebToken(sessionToken)
 	
@@ -301,9 +215,6 @@ async function prepareServer(socket, sessionToken) {
 		trackImageURL = await fetchSpotifyMetadata(trackId, spotifyWebToken);
 		setCachedTrackInfo(trackId,{ImageURL: trackImageURL});
 	}
-
-
-	console.log("SWT", spotifyWebToken);
 
 	const res = {
 		trackId: trackId,

@@ -37,14 +37,25 @@ export class UserServer {
         }
         if (DEBUG_MODE) console.log("HTML Session Token: " + docSessionToken);
 
+        // or if the user entered session token manually (coming in as a userData param use that)
+        const formSessionToken = this.userData.sessionToken;
+
         // get the sessionToken from the browser session if there is one
-        const {clientId, sessionToken} = loadSessionVariables();
-        
-        if (DEBUG_MODE) console.log("Cookie Session Token: " + sessionToken);
+        const savedSessionVars = loadSessionVariables();
+        const clientId = savedSessionVars.clientId;
+        const savedSessionToken = savedSessionVars.sessionToken;
+
+        // figure out which sessionToken variable to use in te request
+        let sessionToken = ""
+        if (docSessionToken) sessionToken = docSessionToken;
+        else if (formSessionToken) sessionToken = formSessionToken;
+        else sessionToken = savedSessionToken;
+
+        if (DEBUG_MODE) console.log("Active Session Token: " + sessionToken);
 
         let req = {
             clientId: clientId?clientId:"",
-            sessionToken: docSessionToken?docSessionToken:sessionToken, // sessionToken from HTML takes priority
+            sessionToken: sessionToken, // sessionToken from HTML or manual takes priority over saved var
             userData: this.userData,
             clientType: this.clientType
         };

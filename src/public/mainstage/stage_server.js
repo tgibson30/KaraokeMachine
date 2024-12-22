@@ -1,5 +1,5 @@
 import { loadSessionVariables } from "../shared/utilities.js";
-import { DEBUG_MODE } from "../shared/settings.js";
+import { DEBUG_MODE, BASE_PLAYLIST_ID } from "../shared/settings.js";
 import { setupSocketEvents } from "./SocketEvents.js";
 
 export class StageServer {
@@ -26,7 +26,8 @@ export class StageServer {
         let req = {
             clientId: clientId,
             sessionToken: sessionToken,
-            clientType: this.clientType
+            clientType: this.clientType,
+            basePlaylistId: BASE_PLAYLIST_ID
         };
         this.socket.emit( 'InitializeRequest', req );
         if (DEBUG_MODE) console.log("Initialize request sent:", req);

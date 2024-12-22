@@ -4,7 +4,6 @@ const DEVELOPER_MODE = true;
 const FONT = "Arial";
 const PORT = 3000;
 const SERVER_PORT = 8080;
-//const URL = "http://obsidian.local:8080/karaokemachine";
 const URL = "http://localhost:3000/karaokemachine";
 const AUTO_GENERATE_TEST_USERS = true;
 const MAX_TEST_USERS  = 5;

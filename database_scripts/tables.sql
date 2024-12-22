@@ -5,6 +5,9 @@ CREATE TABLE Sessions (
     StartTime datetime NOT NULL,
     EndTime datetime,
     Status varchar(20) NOT NULL,
+    CurrentModule varchar(50),
+    NextModule varchar(50),
+    CurrentModuleParams BLOB,
     SpotifyWebToken varchar(500),
     MasterClientId varchar(20),
     LobbyTrackId varchar(100)

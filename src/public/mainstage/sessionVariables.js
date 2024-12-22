@@ -5,6 +5,7 @@ let CLIENTID = "";
 let SESSIONTOKEN = "";
 let REQUESTSTATUS = "";
 let CURRENTMODULE = "";
+let MODULEPARAMS = {};
 let ERRFLAG = false;
 let ERRMSG = undefined;
 let CONTINUEPROGRAM = true;

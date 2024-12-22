@@ -1,4 +1,4 @@
-import { Startup_Module } from "./scenes/startup.js";
+import { Startup_Module } from "./scenes/Startup.js";
 import { Lobby_Module } from "./scenes/Lobby.js";
 import { GettingStartedInfo_Module } from "./scenes/GettingStartedInfo.js";
 import { DiscoverNewMusic_Module } from "./scenes/DiscoverNewMusic.js";

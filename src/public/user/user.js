@@ -1,4 +1,4 @@
-import { loadSessionVariables, saveSessionVariables } from "../shared/utilities.js";
+import { loadSessionVariables, saveSessionVariables, clearSessionVariables } from "../shared/utilities.js";
 import { DEBUG_MODE, BASE_URL } from "../shared/settings.js";
 import { authenticateSpotifyUser, getSpotifyWebToken } from "./Spotify/UserAuthentication.js";
 import { UserServer } from "./user_server.js";
@@ -26,14 +26,25 @@ const nameInput = document.createElement("input");
 nameInput.setAttribute("id","name");
 nameInput.setAttribute("type","text");
 form.appendChild(nameInput);
+
+const sessionLabel = document.createElement("label");
+sessionLabel.setAttribute("for","session");
+sessionLabel.innerText = " Session Code "
+form.appendChild(sessionLabel);
+const sessionInput = document.createElement("input");
+sessionInput.setAttribute("id","session");
+sessionInput.setAttribute("type","text");
+form.appendChild(sessionInput);
+
 rootElem.appendChild(form);
 
 const connectButton = document.createElement("button");
 connectButton.innerText = "Connect!";
 connectButton.addEventListener("click", (e) => {
     const name = nameInput.value;
-    saveSessionVariables({name:name});
-    server = new UserServer({name:name});
+    const sessionToken = sessionInput.value;
+    saveSessionVariables({name:name, sessionToken:sessionToken});
+    server = new UserServer({name:name, sessionToken:sessionToken});
 
     connectButton.disabled = true;
     connectButton.innerText = "Connected!";
@@ -66,6 +77,13 @@ masterButton.addEventListener("click", (e) => {
  })
 rootElem.appendChild(masterButton);
 
+const clearSessionStorage = document.createElement("button");
+clearSessionStorage.innerText = "Clear Session Storage";
+clearSessionStorage.addEventListener("click", (e) => {
+    clearSessionVariables();
+ })
+rootElem.appendChild(clearSessionStorage);
+
 // const spotifyConnect = document.createElement("button");
 // if (sessionVars.master && sessionVars.spotifyRequestToken) {
 //     spotifyConnect.disabled = true;
@@ -88,6 +106,8 @@ if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a 
     
     nameInput.value = sessionVars.name;
     nameInput.disabled = true;
+    sessionInput.value = sessionVars.sessionToken;
+    sessionInput.disabled = true;
 
     if (sessionVars.master) {
         startButton.disabled = false;

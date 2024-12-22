@@ -1,0 +1,101 @@
+const sql = require("./server");
+
+async function fetchSpotifyMetadata(trackId, authorizationToken) {
+    return new Promise(async (resolve) => {
+        console.log(`Fetching track metadata from Spotify: trackId ${trackId}`);
+
+        const res = await fetch (`https://api.spotify.com/v1/tracks/${trackId}`, {
+            method: "GET",
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authorizationToken}`
+            }
+        })
+        if (res.status === 200) {
+            console.log('Spotify fetch request successful');
+            const spotifyData = await res.json();
+            resolve(spotifyData.album.images[0].url);
+        } else if (res.status === 403) {
+            // do something if reauthentication is needed
+            resolve('');
+        } else resolve(''); // might be a good idea to resolve to a default image if there are any issues
+    })
+}
+
+async function getRandomSpotifyTrackFromPlaylist(sessionToken, playlistId) {
+    const authorizationToken = await getSpotifyWebToken(sessionToken);
+
+    const res = await fetch (`https://api.spotify.com/v1/playlists/${playlistId}`, {
+        method: "GET",
+        headers: {
+            'Authorization': `Bearer ${authorizationToken}`
+        }
+    })
+    if (res.status !== 200) {
+        const err = await res.json();
+        console.log("There was an error retrieving user's playlist tracks", err);
+        return '';
+    }
+
+    const playlistsData = await res.json();
+    let URL = playlistsData.tracks.href;
+    const trackIds = [];
+
+    console.log("Loading tracks from playlist...")
+    const maxFetches = 10;
+    for (let i = 0; (i < maxFetches && URL !== null); i++) {
+        let trackData = await fetchTracksResults(authorizationToken, URL);
+        if (!(trackData?.items.length > 0)) return '';
+
+        for (const item of trackData.items) {
+            trackIds.push(item.track.id);
+        }
+
+        URL = trackData.next; // get the URL for the next set of results
+    }
+    const max = Math.floor(trackIds.length);
+    const index = Math.floor(Math.random() * max);
+    const randTrackId = trackIds[index];
+
+    console.log(trackIds.length + ' track Ids loaded. Random track selected: ' + randTrackId);
+    return randTrackId;
+}
+
+async function fetchTracksResults(authorizationToken, fetchURL) {
+    const res = await fetch (fetchURL, {
+        method: "GET",
+        headers: {
+            'Authorization': `Bearer ${authorizationToken}`
+        }
+    })
+    if (res.status !== 200) {
+        console.log("There was an error retrieving track results");
+        return '';
+    }
+
+    const trackData = await res.json();
+    return trackData;
+}
+
+async function getUserId(authorizationToken) {
+    const res = await fetch (`https://api.spotify.com/v1/me`, {
+        method: "GET",
+        headers: {
+            'Authorization': `Bearer ${authorizationToken}`
+        }
+    })
+    if (res.status === 200) {
+        const spotifyData = await res.json();
+        return spotifyData.id;
+    } else {
+        return ''; // might be a good idea to resolve to a default image if there are any issues
+    }
+}
+
+async function getSpotifyWebToken(sessionToken) {
+	const querystr = `SELECT GetSpotifyWebToken('${sessionToken}') AS SpotifyWebToken;`;
+	const [rows] = await global.sql.execute(querystr);
+	return rows[0].SpotifyWebToken;
+}
+
+module.exports = { fetchSpotifyMetadata, getRandomSpotifyTrackFromPlaylist };

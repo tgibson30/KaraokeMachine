@@ -9,7 +9,7 @@ export class GettingStartedInfo_Module {
         this.screenWidth = this.ctx.canvas.width;
         this.screenHeight = this.ctx.canvas.height;
         
-        this.phoneScreen_color = {r:50, g:175, b:225};
+        this.phoneScreen_color = {r:176, g:39, b:225};
 
         this.finalizeModule = false;
         this.moduleComplete = false;
@@ -19,8 +19,11 @@ export class GettingStartedInfo_Module {
         this.opacity = 0;
         this.endbuffertime = 0;
 
+        this.animationStage = 0;
         this.phase = 0;
         this.text_yscrolloffset = 0;
+        this.text_yscrolloffset_old = 0;
+        this.text_yscrolloffset_new = 0;
 
         this.subanimation_timer = 0;
         this.subanimation_fadein = true;
@@ -30,34 +33,36 @@ export class GettingStartedInfo_Module {
         this.subanimation_duration = 0;
 
         this.lyricglyphproperties = [0.7,0.4, 0.8,0.6];
+        this.easeInOutFunc = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        this.easeInFunc = x => 1 - (1 - x) * (1 - x);
     }
 
     update(timestamp,timedelta) {
-        this.time += timedelta;
+        //this.time += timedelta;
         let ctx = this.ctx;
         
         if (this.opacity < 1 && this.fadein) this.opacity += timedelta/600;
         else if (this.fadein) this.fadein = false;
         if (this.opacity > 0 && this.fadeout) this.opacity -= timedelta/600;
         
-        if (this.time < 1000) this.phase = 0;
+        //if (this.time < 1000) this.animationStage = 0;
 
         if (this.subanimation_complete && !this.finalizeModule) {
-            if (this.phase <= 0) {
-                this.phase = 1;
+            if (this.animationStage <= 0) {
+                this.animationStage = 1;
                 this.subanimation_duration = 4000;
-            } else if (this.phase <= 1) {
-                this.phase = 2;
+            } else if (this.animationStage <= 1) {
+                this.animationStage = 2;
                 this.subanimation_duration = 4500;
-            } else if (this.phase <= 2) {
-                this.phase = 3;
+            } else if (this.animationStage <= 2) {
+                this.animationStage = 3;
                 this.subanimation_duration = 4500;
             }
             this.subanimation_complete = false;
             this.subanimation_fadein = true;
             this.subanimation_fadeout = false;
             this.subanimation_timer = 0;
-            if (DEBUG_MODE) console.log("Starting phase " + this.phase);
+            if (DEBUG_MODE) console.log("Starting phase " + this.animationStage);
         }
         
         this.drawScreen(ctx, this.opacity, timedelta);
@@ -81,8 +86,18 @@ export class GettingStartedInfo_Module {
         const text_y = -550;
         const text_yoffset = 300;
 
-        const text_yscrolloffset_target = -this.phase * text_yoffset;
-        if (this.text_yscrolloffset > text_yscrolloffset_target + 1) this.text_yscrolloffset -= (Math.abs(text_yoffset)/1000)*timedelta;
+        const text_yscrolloffset_target = -this.animationStage * text_yoffset;
+        //if (this.text_yscrolloffset > text_yscrolloffset_target + 1) this.text_yscrolloffset -= (Math.abs(text_yoffset)/1000)*timedelta;
+
+        this.phase = Math.min(this.phase + timedelta/1000, 1)
+        if ((this.text_yscrolloffset !== text_yscrolloffset_target) && (text_yscrolloffset_target !== this.text_yscrolloffset_new)) {
+            this.text_yscrolloffset_old = this.text_yscrolloffset;
+            this.text_yscrolloffset_new = text_yscrolloffset_target;
+            this.phase = 0;
+        }
+
+        const u = this.easeInOutFunc(this.phase);
+        this.text_yscrolloffset = ((1-u) * this.text_yscrolloffset_old) + (u * this.text_yscrolloffset_new);
 
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")"; 
         ctx.font = "4.5rem " + this.font;
@@ -143,7 +158,7 @@ export class GettingStartedInfo_Module {
         let spacing;
 
         // draw the screen
-        if (this.phase == 1) {
+        if (this.animationStage == 1) {
             blockystartpos = (-(phoneheight-(bezel*2))/2)+phoneyoffset + 100;
             blockheight = 125;
             numblocks = 3;
@@ -181,9 +196,10 @@ export class GettingStartedInfo_Module {
                 if (this.subanimation_timer <= (subanimation_prefadeinpause + subanimation_fadeintime + subanimation_postfadeinpause + subanimation_runtime)) {
                     
                     const animatedblock_phase = (this.subanimation_timer - (subanimation_prefadeinpause + subanimation_fadeintime + subanimation_postfadeinpause))/subanimation_runtime;
+                    const u = this.easeInFunc(animatedblock_phase)
                     const animatedblock_offset = 300;
                     
-                    ctx.roundRect(-blockwidth/2, ypos + ((1-animatedblock_phase) * animatedblock_offset), blockwidth, blockheight, 25);
+                    ctx.roundRect(-blockwidth/2, ypos + ((1-u) * animatedblock_offset), blockwidth, blockheight, 25);
                     ctx.closePath();
                     ctx.fillStyle = "rgba(255, 255, 255, " + this.subanimation_opaciity + ")"; 
                     ctx.fill();
@@ -198,7 +214,7 @@ export class GettingStartedInfo_Module {
                     this.subanimation_fadeout = true;
                 }
             }
-        } else if (this.phase == 2) {
+        } else if (this.animationStage == 2) {
             blockystartpos = (-(phoneheight-(bezel*2))/2)+phoneyoffset + 220;
             blockwidth = phonewidth*0.40;
             blockheight = 350;
@@ -260,7 +276,7 @@ export class GettingStartedInfo_Module {
             if (this.subanimation_timer > (subanimation_prefadeinpause + subanimation_fadeintime + subanimation_postfadeinpause + subanimation_runtime + subanimation_prefadeoutpause)) {
                 this.subanimation_fadeout = true;
             }
-        } else if (this.phase == 3) {
+        } else if (this.animationStage == 3) {
             blockystartpos = (-(phoneheight-(bezel*2))/2)+phoneyoffset + 250;
             const maxblockwidth = 1.25*blockwidth;
             blockheight = 125;

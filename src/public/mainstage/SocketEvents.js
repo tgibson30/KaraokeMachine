@@ -29,6 +29,7 @@ export function setupSocketEvents(socket) {
         CONTINUEPROGRAM = res.continueProgram;
         ERRFLAG = res.errFlag;
         ERRMSG = res.errMsg;
+        MODULEPARAMS = JSON.parse(res.params);
         MODULEREADY = true;
         REQUESTSTATUS = "resolved";
     });
@@ -59,12 +60,12 @@ export function setupSocketEvents(socket) {
         if (DEBUG_MODE) console.log(res);
 
         SERVER_READY = true;
-        AUDIO_NOW_PLAYING = {
-            trackId: res.trackId,
-            albumArtURL: res.albumArtURL,
-            title: res.title,
-            author: res.author
-        };
+        // AUDIO_NOW_PLAYING = {
+        //     trackId: res.trackId,
+        //     albumArtURL: res.albumArtURL,
+        //     title: res.title,
+        //     author: res.author
+        // };
         SPOTIFY_WEB_TOKEN = res.spotifyWebToken;
 
         if (WEB_PLAYBACK_SDK_READY) {
@@ -73,7 +74,7 @@ export function setupSocketEvents(socket) {
 
         saveSessionVariables({
             SERVER_READY: SERVER_READY,
-            AUDIO_NOW_PLAYING: JSON.stringify(AUDIO_NOW_PLAYING),
+            //AUDIO_NOW_PLAYING: JSON.stringify(AUDIO_NOW_PLAYING),
             SPOTIFY_WEB_TOKEN: res.spotifyWebToken
         });
     });

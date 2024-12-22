@@ -26,7 +26,7 @@ export async function redirectToAuthCodeFlow(clientId) {
     params.append("client_id", clientId);
     params.append("response_type", "code");
     params.append("redirect_uri", "http://localhost:3000/karaokemachine/callback");
-    params.append("scope", "user-read-private user-read-email streaming user-read-playback-state user-modify-playback-state");
+    params.append("scope", "user-read-private user-read-email streaming user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative");
     params.append("code_challenge_method", "S256");
     params.append("code_challenge", challenge);
 

@@ -7,4 +7,5 @@ export const SERVER_PORT = 8080;
 export const BASE_URL = 'http://localhost:3000/karaokemachine';
 export const AUTO_GENERATE_TEST_USERS = false;
 export const DEFAULT_VOLUME = 1
-export const DISCOVER_MUSIC_DURATION = 5000;
+export const DISCOVER_MUSIC_DURATION = 15000;
+export const BASE_PLAYLIST_ID = '54nag1SK5JhTPrOvdPAAQq'

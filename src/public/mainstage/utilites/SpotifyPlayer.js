@@ -7,7 +7,7 @@ export class SpotifyPlayer {
         this.ready = false;
         this.deviceId = "";
         this.lastFetch = 0;
-        this.fetchCooldown = 300;
+        this.fetchCooldown = 200;
         this.canAdjustVolume = true;
 
         this.player = new Spotify.Player({
@@ -98,10 +98,12 @@ export class SpotifyPlayer {
         if ((currentTimestamp-this.lastFetch) < this.fetchCooldown) return
         this.canAdjustVolume = false;
 
-        if (volume < 1) volume = volume*100;
+        if (volume <= 1) volume = volume*100;
         if (volume < 0) volume = 0;
         if (volume > 100) volume = 100;
         volume = Math.floor(volume);
+
+        if (DEBUG_MODE) console.log(`Setting volume to ${volume}`);
 
         const res = await fetch (`https://api.spotify.com/v1/me/player/volume?volume_percent=${volume}`, {
             method: "PUT",
@@ -110,7 +112,8 @@ export class SpotifyPlayer {
             }
         })
         if (res.status !== 204) {
-            if (DEBUG_MODE) console.log('SpotifyPlayer: There was an error setting the volume on track');
+            const resp = await res.json();
+            if (DEBUG_MODE) console.log('SpotifyPlayer: There was an error setting the volume on track:', resp);
         }
         this.canAdjustVolume = true;
         this.lastFetch = Date.now();
@@ -131,8 +134,8 @@ export class SpotifyPlayer {
                 'Authorization': `Bearer ${this.webToken}`
             }
         })
-        if (res.status !== 204) {
-            if (DEBUG_MODE) console.log('SpotifyPlayer: There was an error pausing track');
+        if (res.status !== 200 && res.status !== 204) {
+            if (DEBUG_MODE) console.log('SpotifyPlayer: There was an error pausing track: Response status ' + res.status);
         }
         this.lastFetch = Date.now();
     }

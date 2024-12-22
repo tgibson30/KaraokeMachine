@@ -2,3 +2,4 @@
 .vscode/settings.json
 node_modules
 *.mp3
+locallost.session.sql

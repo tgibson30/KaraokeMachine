@@ -11,3 +11,10 @@ export function loadSessionVariables() {
     }
     return sessionVars;
 }
+
+export function clearSessionVariables() {
+    const keys = Object.keys(sessionStorage);
+    for (let key of keys) {
+        sessionStorage.removeItem(key);
+    }
+}
