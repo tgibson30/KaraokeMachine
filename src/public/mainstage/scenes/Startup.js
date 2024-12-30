@@ -4,10 +4,10 @@ let ctx;
 
 export class Startup_Module {
     constructor( params ) {
-        this.moduleType = "Startup_Module";
+        this.sceneType = "Startup_Module";
         this.params = params;
         ctx = params.ctx;
-        this.moduleComplete = false;
+        this.sceneComplete = false;
         this.fadeout = false;
         this.title_opacity = 0;
         this.peripheral_opacity = 0;
@@ -196,7 +196,7 @@ export class Startup_Module {
             if (this.canStartSession()) this.fadeout = true;
         }
 
-        if (this.title_opacity <= 0) this.moduleComplete = true;
+        if (this.title_opacity <= 0) this.sceneComplete = true;
 
         ctx.restore();
     };

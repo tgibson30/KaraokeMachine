@@ -9,7 +9,7 @@ import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
 // based on the status of the application
 export class Lobby_Module {
     constructor(params) {
-        this.moduleType = "Lobby_Module";
+        this.sceneType = "Lobby_Module";
         RUNSESSION = false;
         saveSessionVariables({RUNSESSION: RUNSESSION});
 
@@ -37,8 +37,8 @@ export class Lobby_Module {
         this.displayedUserClientIdList = [];
         this.displayedUserObjectList = [];
         this.sessionToken = sessionToken;
-        this.finalizeModule = false;
-        this.moduleComplete = false;
+        this.finalizeScene = false;
+        this.sceneComplete = false;
         this.font = FONT;
         this.fadein = true;
         this.fadeout = false;
@@ -46,7 +46,7 @@ export class Lobby_Module {
         this.lastCheckTime;
         this.endbuffertime = 3000;
 
-        this.trackId = MODULEPARAMS.trackId;
+        this.trackId = params.trackId;
         this.trackInfo = undefined;
         this.audioFader = undefined;
         this.canCall_audioFader = true;
@@ -122,11 +122,11 @@ export class Lobby_Module {
         ctx.fillText("OR", -50, 75 + yOffset);
 
         let u, musicCardY;
-        if (alpha >= 1 && this.musicCardPhase < 1 && !this.finalizeModule) { 
+        if (alpha >= 1 && this.musicCardPhase < 1 && !this.finalizeScene) { 
             this.musicCardPhase = Math.min(this.musicCardPhase + timedelta*(1/1000), 1);
             u = this.easeInFunc(this.musicCardPhase);
             musicCardY = (-450 * u + 1000);
-        } else if (this.finalizeModule && this.musicCardPhase > 0) {
+        } else if (this.finalizeScene && this.musicCardPhase > 0) {
             this.musicCardPhase = Math.max(this.musicCardPhase - timedelta*(1/1000), 0);
             u = this.easeOutFunc(this.musicCardPhase);
             musicCardY = (-450 * u + 1000);
@@ -153,9 +153,9 @@ export class Lobby_Module {
             }
             this.lastUserGeneratedTime = timestamp;
 
-        if (RUNSESSION && !this.finalizeModule) {
-            this.finalizeModule = true;
-            if (DEBUG_MODE) console.log("Finalizing module: " + this.moduleType);
+        if (RUNSESSION && !this.finalizeScene) {
+            this.finalizeScene = true;
+            if (DEBUG_MODE) console.log("Finalizing scene: " + this.sceneType);
         }
     }
 
@@ -222,10 +222,10 @@ export class Lobby_Module {
             ctx.restore();
         }
 
-        if (this.finalizeModule == true) {
+        if (this.finalizeScene == true) {
             if (this.endbuffertime <= 0) {
                 if (this.fadeout == false) this.fadeout = true;
-                if (this.opacity <= 0) this.moduleComplete = true;
+                if (this.opacity <= 0) this.sceneComplete = true;
             } else this.endbuffertime -= timedelta;
         }
     }

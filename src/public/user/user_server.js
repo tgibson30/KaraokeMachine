@@ -108,7 +108,7 @@ export class UserServer {
         });
     }
 
-    sendRequest(requestType,payload) {
+    sendRequest(requestType, payload) {
         let req = {
             clientId: CLIENTID,
             sessionToken: SESSIONTOKEN,
@@ -116,7 +116,7 @@ export class UserServer {
             payload: payload
         }
         this.socket.emit(requestType, req);
-        if (DEBUG_MODE) console.log("Request sent:", requestType);
+        if (DEBUG_MODE) console.log("Request sent:", requestType, req);
     }
 
     getRequestStatus() {

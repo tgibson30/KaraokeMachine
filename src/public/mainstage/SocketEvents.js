@@ -21,16 +21,16 @@ export function setupSocketEvents(socket) {
         }
     });
 
-    socket.on('ModuleResponse', res => {
-        if (DEBUG_MODE) console.log("Module response received!", res);
-        CURRENTMODULE = res.module;
-        saveSessionVariables({CURRENTMODULE:res.module});
+    socket.on('SceneResponse', res => {
+        if (DEBUG_MODE) console.log("Scene response received!", res);
+        CURRENTSCENE = res.scene;
+        saveSessionVariables({CURRENTSCENE:res.scene});
 
         CONTINUEPROGRAM = res.continueProgram;
         ERRFLAG = res.errFlag;
         ERRMSG = res.errMsg;
         MODULEPARAMS = JSON.parse(res.params);
-        MODULEREADY = true;
+        SCENE_READY = true;
         REQUESTSTATUS = "resolved";
     });
 
@@ -60,12 +60,6 @@ export function setupSocketEvents(socket) {
         if (DEBUG_MODE) console.log(res);
 
         SERVER_READY = true;
-        // AUDIO_NOW_PLAYING = {
-        //     trackId: res.trackId,
-        //     albumArtURL: res.albumArtURL,
-        //     title: res.title,
-        //     author: res.author
-        // };
         SPOTIFY_WEB_TOKEN = res.spotifyWebToken;
 
         if (WEB_PLAYBACK_SDK_READY) {
@@ -74,8 +68,25 @@ export function setupSocketEvents(socket) {
 
         saveSessionVariables({
             SERVER_READY: SERVER_READY,
-            //AUDIO_NOW_PLAYING: JSON.stringify(AUDIO_NOW_PLAYING),
             SPOTIFY_WEB_TOKEN: res.spotifyWebToken
         });
     });
+
+    socket.on("SkipScene", () => {
+        SKIP_SCENE = true;
+    });
+
+    socket.on("KarokeQueueUpdate", res => {
+        if (DEBUG_MODE) console.log("Update to karaoke queue detected!", res)
+    });
+
+    socket.on("Stage: IncreaseLyricOffset", async (res) => {
+        LYRICS_OFFSET += res.value;
+        if (DEBUG_MODE) console.log("Increasing lyrics offset. New value:", LYRICS_OFFSET);
+	  })
+
+    socket.on("Stage: DecreaseLyricOffset", async (res) => {
+        LYRICS_OFFSET -= res.value;
+        if (DEBUG_MODE) console.log("Decreasing lyrics offset. New value:", LYRICS_OFFSET);
+    })
 }

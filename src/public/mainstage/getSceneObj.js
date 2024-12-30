@@ -3,8 +3,9 @@ import { Lobby_Module } from "./scenes/Lobby.js";
 import { GettingStartedInfo_Module } from "./scenes/GettingStartedInfo.js";
 import { DiscoverNewMusic_Module } from "./scenes/DiscoverNewMusic.js";
 import { Error_Module } from "./scenes/Error.js";
+import { Karaoke_Scene } from "./scenes/Karaoke.js";
 
-export function getModuleObj(moduleStr, params) {
+export function getSceneObj(moduleStr, params) {
     let moduleObj = undefined;
 
     switch(moduleStr) {
@@ -19,6 +20,9 @@ export function getModuleObj(moduleStr, params) {
             break;
         case "discover_new_music":
             moduleObj = new DiscoverNewMusic_Module(params);
+            break;
+        case "karaoke":
+            moduleObj = new Karaoke_Scene(params);
             break;
         case "error":
             moduleObj = new Error_Module(params);

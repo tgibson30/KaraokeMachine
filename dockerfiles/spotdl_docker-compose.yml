@@ -2,5 +2,4 @@ version: "3"
 services:
   spotdl:
     image: "spotdl/spotify-downloader"
-    volumes:
-      - .:/music
+    working_dir: /app/tracks

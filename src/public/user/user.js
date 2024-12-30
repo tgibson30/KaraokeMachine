@@ -48,6 +48,8 @@ connectButton.addEventListener("click", (e) => {
 
     connectButton.disabled = true;
     connectButton.innerText = "Connected!";
+    trackIdInput.disabled = false;
+    add2queue.disabled = false;
 
     // start the loop with the first iteration
     window.requestAnimationFrame(loop);
@@ -84,17 +86,51 @@ clearSessionStorage.addEventListener("click", (e) => {
  })
 rootElem.appendChild(clearSessionStorage);
 
-// const spotifyConnect = document.createElement("button");
-// if (sessionVars.master && sessionVars.spotifyRequestToken) {
-//     spotifyConnect.disabled = true;
-//     spotifyConnect.innerText = "Spotify Connected!";
-// } else {
-//     spotifyConnect.innerText = "Connect to Spotify";
-// }
-// spotifyConnect.addEventListener("click", (e) => {
-//     authenticateSpotifyUser();
-//  })
-// rootElem.appendChild(spotifyConnect);
+rootElem.appendChild(document.createElement("br"));
+rootElem.appendChild(document.createElement("br"));
+const trackRequestField = document.createElement("div3");
+const trackIdLabel = document.createElement("label");
+trackIdLabel.setAttribute("for","trackid");
+trackIdLabel.innerText = "Track ID "
+trackRequestField.appendChild(trackIdLabel);
+const trackIdInput = document.createElement("input");
+trackIdInput.setAttribute("id","trackid");
+trackIdInput.setAttribute("type","text");
+trackIdInput.disabled = true;
+trackRequestField.appendChild(trackIdInput)
+
+const add2queue = document.createElement("button");
+add2queue.innerText = "Add Track to Queue";
+add2queue.addEventListener("click", (e) => {
+    server.sendRequest("QueueKaraokeTrack", trackIdInput.value);
+    //trackIdInput.value = '';
+})
+add2queue.disabled = true;
+trackRequestField.appendChild(add2queue);
+
+trackRequestField.appendChild(document.createElement("br"));
+const skipScene = document.createElement("button");
+skipScene.innerText = "Skip to Next Scene";
+skipScene.addEventListener("click", (e) => {
+    server.sendRequest("SkipScene");
+})
+trackRequestField.appendChild(skipScene);
+
+const decreaseLyricsOffset = document.createElement("button");
+decreaseLyricsOffset.innerText = "- Lyric Offset";
+decreaseLyricsOffset.addEventListener("click", (e) => {
+    server.sendRequest("Server: DecreaseLyricOffset",1000);
+})
+trackRequestField.appendChild(decreaseLyricsOffset);
+
+const increaseLyricsOffset = document.createElement("button");
+increaseLyricsOffset.innerText = "+ Lyric Offset";
+increaseLyricsOffset.addEventListener("click", (e) => {
+    server.sendRequest("Server: IncreaseLyricOffset",1000);
+})
+trackRequestField.appendChild(increaseLyricsOffset);
+
+rootElem.appendChild(trackRequestField)
 
 // check session variables 
 if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a session vars saved, reconnect using saved session info
@@ -103,6 +139,8 @@ if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a 
     
     connectButton.disabled = true;
     connectButton.innerText = "Connected!";
+    trackIdInput.disabled = false;
+    add2queue.disabled = false;
     
     nameInput.value = sessionVars.name;
     nameInput.disabled = true;

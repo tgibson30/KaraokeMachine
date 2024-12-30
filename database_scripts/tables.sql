@@ -9,12 +9,11 @@ CREATE TABLE Sessions (
     NextModule varchar(50),
     CurrentModuleParams BLOB,
     SpotifyWebToken varchar(500),
-    MasterClientId varchar(20),
-    LobbyTrackId varchar(100)
+    MasterClientId varchar(20)
 );
 
-DROP TABLE IF EXISTS ClientConnections;
-CREATE TABLE ClientConnections (
+DROP TABLE IF EXISTS Clients;
+CREATE TABLE Clients (
     ClientKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
     ClientId varchar(20),
     ClientType varchar(20),
@@ -27,10 +26,30 @@ CREATE TABLE ClientConnections (
 DROP TABLE IF EXISTS TrackCache;
 CREATE TABLE TrackCache (
     TrackKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    Title varchar(500),
-    Author varchar(500),
     TrackId varchar(100) NOT NULL,
-    FileName varchar(500),
-    Status varchar(50),
-    ImageURL varchar(1000)
+    TrackFilePath varchar(1000),
+    LyricsFilePath varchar(1000),
+    KaraokeReady varchar(5)
 );
+
+DROP TABLE IF EXISTS KaraokeTrackRequests;
+CREATE TABLE KaraokeTrackRequests (
+    RequestKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    RequestingClientKey int NOT NULL,
+    SessionKey int NOT NULL, 
+    RequestedTrackId varchar(100) NOT NULL,
+    Status varchar(50) NOT NULL
+);
+
+DROP VIEW IF EXISTS KaraokeQueue;
+CREATE VIEW KaraokeQueue AS
+SELECT ses.SessionToken AS SessionToken,
+cli.ClientId AS ClientId,
+req.RequestedTrackId AS TrackId,
+req.Status AS Status
+FROM KaraokeTrackRequests AS req
+INNER JOIN Sessions AS ses
+    ON req.SessionKey = ses.SessionKey
+INNER JOIN Clients AS cli
+    ON req.RequestingClientKey = cli.ClientKey
+ORDER BY req.RequestKey;

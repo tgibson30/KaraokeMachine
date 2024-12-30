@@ -52,17 +52,62 @@ async function getCachedTrackInfoFromId(trackId) {
 	return track;
 }
 
-async function setCachedTrackInfo(trackId,params) {
+async function addTrack2TrackCache(trackId, filePath) {
 	if (! await cachedTrackExists(trackId)) {
-		const querystr = `CALL AddTrack2Cache('${trackId}');`;
+		const querystr = `CALL AddTrack2TrackCache('${trackId}','${filePath}');`;
 		await global.sql.execute(querystr);
+	} else {
+		await updateCachedTrackPath(trackId, filePath);
 	}
+}
 
-	for (const param in params) {
-		const column = String(param).charAt(0).toUpperCase() + String(param).slice(1).toLowerCase();
-		const querystr = `UPDATE TrackCache SET ${column} = '${params[param]}' WHERE TrackId = '${trackId}'`;
+async function addLyrics2TrackCache(trackId, filePath) {
+	if (! await cachedTrackExists(trackId)) {
+		const querystr = `CALL AddLyrics2TrackCache('${trackId}','${filePath}');`;
 		await global.sql.execute(querystr);
-    }
+	} else {
+		await updateCachedLyricsPath(trackId, filePath);
+	}
+}
+
+async function updateCachedTrackPath(trackId, filePath) {
+	const querystr = `CALL UpdateCachedTrackPath('${trackId}','${filePath}');`;
+    await global.sql.execute(querystr);
+}
+
+async function updateCachedLyricsPath(trackId, filePath) {
+	const querystr = `CALL UpdateCachedLyricsPath('${trackId}','${filePath}');`;
+    await global.sql.execute(querystr);
+}
+
+async function markTrackKaraokeReady(trackId) {
+    const querystr = `CALL MarkTrackKaraokeReady('${trackId}');`;
+    await global.sql.execute(querystr);
+}
+
+async function markTrackFailed(trackId) {
+    const querystr = `CALL MarkTrackFailed('${trackId}');`;
+    await global.sql.execute(querystr);
+}
+
+// async function setCachedTrackInfo(trackId,params) {
+// 	if (! await cachedTrackExists(trackId)) {
+// 		const querystr = `CALL AddTrack2Cache('${trackId}');`;
+// 		await global.sql.execute(querystr);
+// 	}
+
+// 	for (const param in params) {
+// 		const column = String(param).charAt(0).toUpperCase() + String(param).slice(1).toLowerCase();
+// 		const querystr = `UPDATE TrackCache SET ${column} = '${params[param]}' WHERE TrackId = '${trackId}'`;
+// 		await global.sql.execute(querystr);
+//     }
+// }
+
+async function cachedKaraokeTrackExists(trackId) {
+	const querystr = `SELECT CachedKaraokeTrackExists('${trackId}') AS TrackExists;`;
+	const [rows] = await global.sql.execute(querystr);
+	if (rows[0].TrackExists === "true") return true;
+	else return false;
 }
 
 async function cachedTrackExists(trackId) {
@@ -70,6 +115,25 @@ async function cachedTrackExists(trackId) {
 	const [rows] = await global.sql.execute(querystr);
 	if (rows[0].TrackExists === "true") return true;
 	else return false;
+}
+
+async function cachedLyricsExists(trackId) {
+	const querystr = `SELECT CachedLyricsExists('${trackId}') AS LyricsExists;`;
+	const [rows] = await global.sql.execute(querystr);
+	if (rows[0].LyricsExists === "true") return true;
+	else return false;
+}
+
+async function getCachedTrackPath(trackId) {
+	const querystr = `SELECT TrackFilePath FROM TrackCache WHERE TrackId = '${trackId}';`;
+	const [rows] = await global.sql.execute(querystr);
+	return rows[0]["TrackFilePath"];
+}
+
+async function getCachedLyricsPath(trackId) {
+	const querystr = `SELECT LyricsFilePath FROM TrackCache WHERE TrackId = '${trackId}';`;
+	const [rows] = await global.sql.execute(querystr);
+	return rows[0]["LyricsFilePath"];
 }
 
 async function setSessionMaster(sessionToken, clientId) {
@@ -83,17 +147,17 @@ async function getSessionCurrentModule(sessionToken) {
 	return rows[0]["CurrentModule"];
 }
 
-async function getSessionNextModule(sessionToken) {
-	const querystr = `SELECT NextModule FROM Sessions WHERE SessionToken = '${sessionToken}';`;
-	const [rows] = await global.sql.execute(querystr);
-	return rows[0]["NextModule"];
-}
+// async function getSessionNextModule(sessionToken) {
+// 	const querystr = `SELECT NextModule FROM Sessions WHERE SessionToken = '${sessionToken}';`;
+// 	const [rows] = await global.sql.execute(querystr);
+// 	return rows[0]["NextModule"];
+// }
 
-async function getLobbyTrackId(sessionToken) {
-	const querystr = `SELECT GetLobbyTrack('${sessionToken}') AS LobbyTrackId;`;
-	const [rows] = await global.sql.execute(querystr);
-	return rows[0].LobbyTrackId;
-}
+// async function getLobbyTrackId(sessionToken) {
+// 	const querystr = `SELECT GetLobbyTrack('${sessionToken}') AS LobbyTrackId;`;
+// 	const [rows] = await global.sql.execute(querystr);
+// 	return rows[0].LobbyTrackId;
+// }
 
 async function getCachedTrackItem(trackId, item) {
 	const querystr = `SELECT ${item} FROM TrackCache WHERE TrackId = '${trackId}';`;
@@ -101,14 +165,14 @@ async function getCachedTrackItem(trackId, item) {
 	return rows[0][item];
 }
 
-async function setSessionCurrentModule(sessionToken, module) {
+async function saveSessionCurrentModule(sessionToken, module) {
     const sessionKey = await getSessionKey(sessionToken);
 
     const querystr = `UPDATE Sessions SET CurrentModule = '${module}' WHERE SessionKey = '${sessionKey}';`;
     await global.sql.execute(querystr);
 }
 
-async function setSessionNextModule(sessionToken, module) {
+async function saveSessionNextModule(sessionToken, module) {
     const sessionKey = await getSessionKey(sessionToken);
 
     const querystr = `UPDATE Sessions SET NextModule = '${module}' WHERE SessionKey = '${sessionKey}';`;
@@ -121,7 +185,7 @@ async function getSessionModuleParams(sessionToken) {
     return rows[0]["CurrentModuleParams"];
 }
 
-async function setSessionModuleParams(sessionToken, paramsStr) {
+async function saveSessionModuleParams(sessionToken, paramsStr) {
     const sessionKey = await getSessionKey(sessionToken);
 
     const querystr = `UPDATE Sessions SET CurrentModuleParams = '${paramsStr}' WHERE SessionKey = '${sessionKey}';`;
@@ -134,7 +198,38 @@ async function getSessionKey(sessionToken) {
     return rows[0]["SessionKey"];
 }
 
+async function addTrack2KaraokeQueue(trackId, sessionToken, clientId) {
+	let querystr = `CALL AddKaraokeTrackRequest('${trackId}','${sessionToken}','${clientId}');`;
+	await global.sql.execute(querystr);
+}
+
+async function getKaraokeQueue(sessionToken) {
+	querystr = `SELECT ClientId AS clientId, TrackId AS trackId, Status AS status FROM KaraokeQueue WHERE SessionToken = '${sessionToken}';`;
+	const [rows] = await global.sql.execute(querystr);
+	return rows;
+}
+
+async function getNextKaraokeTrack(sessionToken) {
+	querystr = `SELECT ClientId AS clientId, TrackId AS trackId, Status AS status FROM KaraokeQueue WHERE SessionToken = '${sessionToken}' AND Status <> 'played' AND Status <> 'failed';`;
+	const [rows] = await global.sql.execute(querystr);
+	return rows[0];
+}
+
+async function markKaraokeTrackPlayed(trackId, sessionToken, clientId) {
+	querystr = `CALL MarkKaraokeTrackPlayed('${trackId}','${sessionToken}','${clientId}');`;
+	await global.sql.execute(querystr);
+}
+
 module.exports = {
+	addTrack2TrackCache,
+	addLyrics2TrackCache,
+	addTrack2KaraokeQueue,
+	cachedKaraokeTrackExists,
+	getCachedTrackPath,
+	getCachedLyricsPath,
+	markTrackKaraokeReady,
+	markTrackFailed,
+	updateCachedTrackPath,
     startNewSession,
     checkSessionToken,
     assignClientId,
@@ -143,15 +238,16 @@ module.exports = {
     setSpotifyWebToken,
     getSpotifyWebToken,
     getCachedTrackInfoFromId,
-    setCachedTrackInfo,
     cachedTrackExists,
+	cachedLyricsExists,
     setSessionMaster,
     getSessionCurrentModule,
-    getSessionNextModule,
-    getLobbyTrackId,
     getCachedTrackItem,
-    setSessionCurrentModule,
-    setSessionNextModule,
-    setSessionModuleParams,
-    getSessionModuleParams
+    saveSessionCurrentModule,
+    saveSessionNextModule,
+    saveSessionModuleParams,
+    getSessionModuleParams,
+	getKaraokeQueue,
+	getNextKaraokeTrack,
+	markKaraokeTrackPlayed
 };

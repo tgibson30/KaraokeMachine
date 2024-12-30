@@ -1,98 +1,126 @@
 const { getRandomSpotifyTrackFromPlaylist } = require("./spotify");
-const { setSessionCurrentModule, setSessionNextModule, setSessionModuleParams } = require("./SQLQueries");
+const { saveSessionCurrentModule, saveSessionModuleParams, getCachedTrackPath, getCachedLyricsPath, getNextKaraokeTrack, markKaraokeTrackPlayed } = require("./SQLQueries");
 
 class StageManager {
     constructor(sessionToken, params){
         this.sessionToken = sessionToken;
-        this.currentModule = params?.currentModule?params.currentModule:"";
-        this.nextModule = params?.nextModule?params.nextModule:"startup";
+        this.currentScene = params?.currentScene?params.currentScene:"";
         this.errorFlag = false;
         this.errMsg = undefined;
         this.continueProgramFlag = true;
-        this.currentModuleParams = params?.currentModuleParamsStr?JSON.parse(params.currentModuleParamsStr):{};
+        this.currentSceneParams = params?.currentSceneParamsStr?JSON.parse(params.currentSceneParamsStr):{};
         this.basePlaylistId = params?.basePlaylistId?params.basePlaylistId:'';
     }
 
-    async getNextModule() {
-        switch(this.nextModule) {
+    async sceneSelector() {
+        switch(this.currentScene) {
             case "startup":
-                this.currentModule = "startup";
-                this.nextModule = "lobby";
                 break;
-            case "lobby":
-                this.currentModule = "lobby";
-                this.nextModule = "info_screen";
-                this.currentModuleParams.trackId = await getRandomSpotifyTrackFromPlaylist(this.sessionToken, this.basePlaylistId);
 
-                if (!this.currentModuleParams.trackId) {
+            case "lobby":
+                this.currentSceneParams.trackId = await getRandomSpotifyTrackFromPlaylist(this.sessionToken, this.basePlaylistId);
+
+                if (!this.currentSceneParams.trackId) {
                     this.errorFlag = true;
-                    this.errMsg = "Failed to fetch track. Module: lobby";
+                    this.errMsg = "Failed to fetch track. Scene: lobby";
                     this.continueProgramFlag = false;
                 }
                 break;
+
             case "info_screen":
-                this.currentModule = "info_screen";
-                this.nextModule = "discover_new_music";
                 break;
+
             case "discover_new_music":
-                this.currentModule = "discover_new_music";
-                this.nextModule = "discover_new_music";
-                this.currentModuleParams.trackId = await getRandomSpotifyTrackFromPlaylist(this.sessionToken, this.basePlaylistId);
+
+                this.currentSceneParams = {};
+                this.currentSceneParams.trackId = await getRandomSpotifyTrackFromPlaylist(this.sessionToken, this.basePlaylistId);
                 
-                if (!this.currentModuleParams.trackId) {
+                if (!this.currentSceneParams.trackId) {
                     this.errorFlag = true;
-                    this.errMsg = "Failed to fetch track. Module: discover_new_music";
+                    this.errMsg = "Failed to fetch track. Scene: discover_new_music";
                     this.continueProgramFlag = false;
                 }
                 break;
-            case "error":
-                this.currentModule = "error";
-                this.errMsg = "Internal server error";
-                this.nextModule = undefined;
+
+            case "karaoke":
+                this.currentScene = "karaoke";
+
+                const track = await getNextKaraokeTrack(this.sessionToken);
+                this.currentSceneParams = {};
+                this.currentSceneParams.trackId = track.trackId;
+
+                await markKaraokeTrackPlayed(track.trackId, this.sessionToken, track.clientId);
                 break;
+
+            case "error":
+                this.currentScene = "error";
+                this.errMsg = "Internal server error";
+                break;
+
             default:
-                this.currentModule = "error";
-                this.errMsg = "Server ran out of things to call next";
+                this.currentScene = "error";
+                this.errMsg = "Server ran out of things to call next!";
             }
 
-        if (this.currentModule === "error") {
+        if (this.currentScene === "error") {
             this.errorFlag = true;
             this.continueProgramFlag = false;
         }
 
-        setSessionCurrentModule(this.sessionToken, this.currentModule);
-        setSessionNextModule(this.sessionToken, this.nextModule);
-        setSessionModuleParams(this.sessionToken, JSON.stringify(this.currentModuleParams));
+        saveSessionCurrentModule(this.sessionToken, this.currentScene);
+        saveSessionModuleParams(this.sessionToken, JSON.stringify(this.currentSceneParams));
 
         return {
-            module: this.currentModule,
-            params: JSON.stringify(this.currentModuleParams),
+            scene: this.currentScene,
+            params: JSON.stringify(this.currentSceneParams),
             continueProgram: this.continueProgramFlag,
             errFlag: this.errorFlag,
             errMsg: this.errMsg
         }
     }
 
-    getCurrentModule() {
+    getCurrentScene() {
         return {
-            module: this.currentModule,
-            params: JSON.stringify(this.currentModuleParams),
+            scene: this.currentScene,
+            params: JSON.stringify(this.currentSceneParams),
             continueProgram: this.continueProgramFlag,
             errFlag: this.errorFlag,
             errMsg: this.errMsg
         }
+    }
+
+    async getNextScene() {
+        // these scenes should only run once
+        if (this.currentScene === "") this.currentScene = "startup";
+        else if (this.currentScene === "startup") this.currentScene = "lobby";
+        else if (this.currentScene === "lobby") this.currentScene = "info_screen";
+        else { // these scenes can be run any number of times
+            if (this.currentScene === "info_screen") this.currentScene = "discover_new_music";
+            else if (this.currentScene === "discover_new_music") this.currentScene = "karaoke";
+            else if (this.currentScene === "karaoke") this.currentScene = "discover_new_music";
+
+            if (this.currentScene === "karaoke") {
+                const track = await getNextKaraokeTrack(this.sessionToken);
+                if (track?.status !== 'ready') this.currentScene = "discover_new_music";
+            }
+        }
+
+        return this.sceneSelector();
     }
 
     initialize() {
-        this.nextModule = "startup";
+        this.currentScene = "";
         this.errorFlag = false;
         this.errMsg = undefined;
         this.continueProgramFlag = true;
-        this.currentModuleParams = {};
+        this.currentSceneParams = {};
+        saveSessionCurrentModule(this.sessionToken, this.currentScene);
+        saveSessionModuleParams(this.sessionToken, JSON.stringify(this.currentSceneParams));
     }
 
-    overrideSession(session) {
-        this.nextModule = session;
+    overrideScene(sceneName) {
+        this.currentScene = sceneName;
+        if (sceneName === "startup") initialize();
     }
 }
 

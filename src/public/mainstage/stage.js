@@ -1,7 +1,7 @@
 import { DEBUG_MODE } from "../shared/settings.js";
 import { loadSessionVariables } from "../shared/utilities.js";
 import { StageServer } from "./stage_server.js";
-import { getModuleObj } from "./getModuleObj.js";
+import { getSceneObj } from "./getSceneObj.js";
 import { SpotifyPlayer } from "./utilites/SpotifyPlayer.js";
 
 function  handleClick() {
@@ -27,11 +27,6 @@ let updateModuleFlag = false;
 let continueLoop = true;
 let stopRequest = false;
 let errFlag = false;
-let errMsg = "";
-
-const params = {
-    ctx: ctx
-}
 
 initializeSession();
 const server = new StageServer(document);
@@ -44,37 +39,49 @@ async function loop (timestamp) {
     if (!lasttime) lasttime = timestamp;
 
     if (nowPlaying) {
-        if ( !nowPlaying.moduleComplete ) {
+        if ( !nowPlaying.sceneComplete ) {
             timedelta = timestamp - lasttime;
-            await nowPlaying.update(timestamp, timedelta);
-        } else if (nowPlaying.moduleComplete && server.requestResolved()) {
-            if (DEBUG_MODE) console.log("Module complete: " + nowPlaying.moduleType);
+                await nowPlaying.update(timestamp, timedelta)
+            try {
+                //await nowPlaying.update(timestamp, timedelta)
+            } catch (error) {
+                const sceneType = nowPlaying.sceneType;
+                nowPlaying = signalError(`${error} Scene: ${sceneType}`);
+            }
+            if (nowPlaying.errFlag) {
+                const sceneType = nowPlaying.sceneType;
+                const errMsg = nowPlaying.errMsg;
+                nowPlaying = signalError(`${errMsg} Scene: ${sceneType}`);
+            }
+        } else if (nowPlaying.sceneComplete && server.requestResolved()) {
+            if (DEBUG_MODE) console.log("Scene complete: " + nowPlaying.sceneType);
             if (stopRequest) {
                 if (DEBUG_MODE) console.log("Program signaled to stop");
                 continueLoop = false;
             } else if (!errFlag && !updateModuleFlag) {
-                server.requestNextModule();
+                server.requestNextScene();
                 updateModuleFlag = true;
             }
         }
     } else if (server.initialized() && initializePending) {
-        params.sessionToken = server.getSessionToken();
 
-        //if there was a module saved in session storage, we might have have restarted the browser. In that case check with the server to get current session
-        if(server.getModule()) {
-            server.requestCurrentModule();
-            if (server.getModule() !== "startup") {
+        //if there was a scene saved in session storage, we might have have restarted the browser. In that case check with the server to get current session
+        if(server.getCurrentSceneName()) {
+            server.requestCurrentScene();
+            if (server.getCurrentSceneName() !== "startup") {
                 INTERRUPTED_SESSION_FLAG = true;
                 if (DEBUG_MODE) console.log("Interrupted session detected!")
             }
-        } else server.requestNextModule();
+        } else {
+            server.requestNextScene();
+        }
         if (server.error()) nowPlaying = signalError(server.errorMsg());
 
         updateModuleFlag = true;
         initializePending = false;
     }
 
-    if (updateModuleFlag && server.moduleReady() && !errFlag) {
+    if (updateModuleFlag && server.sceneReady() && !errFlag) {
         if (INTERRUPTED_SESSION_FLAG && !SPOTIFY_PLAYER_READY) { // if browser was restarted, it's annoying to handle initializing players in the modules, let them finish before going back into them
             // do nothing
         } else {
@@ -85,12 +92,12 @@ async function loop (timestamp) {
                 stopRequest = true;
                 if (DEBUG_MODE) console.log("Stop signal detected from server!");
             } else {
-                if (server.getModule() === "startup") restartSession();
-                nowPlaying = getModuleObj(server.getModule(), params);
-                if (!nowPlaying) nowPlaying = signalError("Server responded with a non-existant module");
+                if (server.getCurrentSceneName() === "startup") restartSession();
+                nowPlaying = server.getCurrentSceneObj(ctx);
+                if (!nowPlaying) nowPlaying = signalError("Server responded with a non-existant scene!");
             }
             updateModuleFlag = false;
-            if (DEBUG_MODE && nowPlaying) console.log("Playing module: " + nowPlaying.moduleType);
+            if (DEBUG_MODE && nowPlaying) console.log("Playing scene: " + nowPlaying.sceneType);
         }
     }
 
@@ -107,11 +114,10 @@ window.requestAnimationFrame(loop);
 function signalError(errMsg) {
     errFlag = true;
     if (DEBUG_MODE) console.log("Error:", errMsg);
-    params.errMsg = errMsg;
-    const errorModule = getModuleObj("error", params)
+    const errorScene = getSceneObj("error", {ctx: ctx, errMsg: errMsg})
     stopRequest = true;
 
-    return errorModule;
+    return errorScene;
 }
 
 function restartSession() {

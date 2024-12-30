@@ -6,10 +6,11 @@ const { Server } = require("socket.io");
 const io = new Server(server);
 const mysql = require("mysql2/promise"); // password: kGCTPpPbG3
 const path = require("path");
+const fs = require('fs');
 const StageManager = require("./stagemanager");
-const { downloadTrack, splitTrack, moveFile } = require("./trackmanager");
-const { fetchSpotifyMetadata } = require("./spotify");
-const { getSessionModuleParams, startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, setSpotifyWebToken, getSpotifyWebToken, getCachedTrackInfoFromId, setCachedTrackInfo, cachedTrackExists, setSessionMaster, getSessionCurrentModule, getSessionNextModule, getLobbyTrackId, getCachedTrackItem } = require("./SQLQueries");
+const { fetchKaraokeTrack } = require("./trackmanager");
+const { getSessionModuleParams, startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, setSpotifyWebToken, getSpotifyWebToken, setSessionMaster, getSessionCurrentModule, addTrack2KaraokeQueue, markTrackKaraokeReady, getKaraokeQueue, getCachedTrackPath, getCachedLyricsPath, markTrackFailed } = require("./SQLQueries");
+const { fetchLyrics } = require("./lyricsmanager");
 
 app.use(express.static(path.join(__dirname, "public")))
 
@@ -25,9 +26,28 @@ app.use("/karaokemachine/callback", (req, res) => {
 	res.sendFile(path.join(__dirname, "/public/user/index.html"));
 });
 
-app.use("/KaraokeMachine/tracks", (req, res) => {
-	const trackid = req.query.id;
-	res.sendFile(path.join(__dirname, `/tracks/outgoing/${trackid}.mp3`));
+app.use("/KaraokeMachine/tracks", async (req, res) => {
+	const trackId = req.query.id;
+	const trackFilePath = await getCachedTrackPath(trackId);
+	res.sendFile(trackFilePath);
+});
+
+app.use("/KaraokeMachine/lyrics", async (req, res) => {
+	const sessionToken = req.get('SessionToken');
+	const clientId = req.get('ClientId');
+
+	const isValidSessionToken = await checkSessionToken(sessionToken);
+	const isValidClientId = await checkClientId(clientId, "display");
+
+	if (isValidSessionToken && isValidClientId) {
+		const trackId = req.query.trackId;
+		const lyricsFilePath = await getCachedLyricsPath(trackId);
+
+		const fileContent = fs.readFileSync(lyricsFilePath, 'utf-8');
+		res.status(200).json({ status: "OK", trackId: trackId, lyrics: fileContent });
+	} else {
+		res.status(401).send({msg:"Unauthorized"})
+	}
 });
 
 app.use("/karaokemachine", (req, res) => {
@@ -43,15 +63,12 @@ io.on("connection", (socket) => {
 	
 	socket.on("InitializeRequest", async (req) => {
 		console.log("Initialize Request:", req);
-		let {clientId, sessionToken} = await initializeConnection(req);
+		let {clientId, sessionToken} = await handleInitializeConnectionRequest(req);
 		
 		const res = {
 			clientId: clientId,
 			sessionToken: sessionToken,
 		}
-		//if (req.clientType === "display") {
-			//res.lobbyTrackId = await getLobbyTrackId(sessionToken);
-		// }
 
 		socket.emit( "InitializeResponse", res);
 		console.log("Initialize Response:", res);
@@ -67,18 +84,24 @@ io.on("connection", (socket) => {
 		}
 	});
 
-	socket.on("NewModuleRequest", async (req) => {
-		console.log("New Module Request: ", req);
-		let res = await stageManager.getNextModule();
-		console.log("New Module Response:", res);
-		socket.emit("ModuleResponse", res);
+	socket.on("NewSceneRequest", async (req) => {
+		console.log("New Scene Request: ", req);
+		if (!stageManager) {
+			await handleInitializeConnectionRequest(req);
+		}
+		let res = await stageManager.getNextScene();
+		console.log("New Scene Response:", res);
+		socket.emit("SceneResponse", res);
 	  });
 
-	  socket.on("CurrentModuleRequest", (req) => {
-		console.log("Current Module Request: ", req);
-		let res = stageManager.getCurrentModule();
-		console.log("Current Module Response:", res);
-		socket.emit("ModuleResponse", res);
+	  socket.on("CurrentSceneRequest", async (req) => {
+		console.log("Current Scene Request: ", req);
+		if (!stageManager) {
+			await handleInitializeConnectionRequest(req);
+		}
+		let res = await stageManager.getCurrentScene();
+		console.log("Current Scene Response:", res);
+		socket.emit("SceneResponse", res);
 	  });
 
 	  socket.on("StartSession", (req) => {
@@ -88,7 +111,7 @@ io.on("connection", (socket) => {
 
 	  socket.on("RestartSession", (req) => {
 		console.log("Restart request received!", req);
-		stageManager.overrideSession("startup");
+		stageManager.overrideScene("startup");
 	  })
 
 	  socket.on("SpotifyWebToken", async (req) => {
@@ -99,6 +122,22 @@ io.on("connection", (socket) => {
 		socket.broadcast.emit("MasterJoined");
 
 		prepareServer(socket, req.sessionToken);
+	  })
+
+	  socket.on("QueueKaraokeTrack", async (req) => {
+		if (req.payload) handleQueueKaraokeTrackRequest(req, socket);
+	  })
+
+	  socket.on("SkipScene", async () => {
+		socket.broadcast.emit("SkipScene");
+	  })
+
+	  socket.on("Server: IncreaseLyricOffset", async (req) => {
+		socket.broadcast.emit("Stage: IncreaseLyricOffset", {value: req.payload});
+	  })
+
+	  socket.on("Server: DecreaseLyricOffset", async (req) => {
+		socket.broadcast.emit("Stage: DecreaseLyricOffset", {value: req.payload});
 	  })
 });
 
@@ -120,7 +159,7 @@ global.sql = sql;
 
 let stageManager;
 
-async function initializeConnection(req) {
+async function handleInitializeConnectionRequest(req) {
 	let { clientId, sessionToken, clientType } = req;
 
 	const isValidClientId = await checkClientId(clientId, clientType);
@@ -134,10 +173,9 @@ async function initializeConnection(req) {
 				sessionToken = await startNewSession();
 			}
 			console.log("Assigned sessionToken: " + sessionToken);
-			const currentModule = await getSessionCurrentModule(sessionToken);
-			const nextModule = await getSessionNextModule(sessionToken);
-			const currentModuleParamsStr = await getSessionModuleParams(sessionToken);
-			stageManager = new StageManager(sessionToken, {currentModule: currentModule, nextModule: nextModule, currentModuleParamsStr: currentModuleParamsStr, basePlaylistId: req.basePlaylistId});
+			const currentScene = await getSessionCurrentModule(sessionToken);
+			const currentSceneParamsStr = await getSessionModuleParams(sessionToken);
+			stageManager = new StageManager(sessionToken, {currentScene: currentScene, currentSceneParamsStr: currentSceneParamsStr, basePlaylistId: req.basePlaylistId});
 
 		} else if (clientType === "user") {
 			const isValidSessionToken = await checkSessionToken(sessionToken);
@@ -172,64 +210,84 @@ async function initializeConnection(req) {
 	return { clientId, sessionToken };
 }
 
-async function AddTrack2Cache(trackId) {
-	return new Promise(async (resolve) => {
-		if (!await cachedTrackExists(trackId)) {
-			downloadTrack(trackId, async (trackInfo) => {
-				if (!trackInfo) {
-					setCachedTrackInfo(trackId,{status:"Failed"});
-					resolve({trackId:trackId, status:"Failed"});
-				} else {
-					const track = {
-						title:trackInfo.trackTitle,
-						author:trackInfo.trackAuthor,
-						fileName:trackInfo.fileName,
-						status:"Downloaded"
-					}
-					setCachedTrackInfo(trackId,track);
-					moveFile(trackInfo.fileName,"outgoing", () => {
-						// splitTrack(trackInfo.fileName, (ignore,stdout) => {
-						// 	console.log(stdout);
-						// });
-						resolve(track);
-					});
-				}
-			})
-		} else {
-			const track = await getCachedTrackInfoFromId(trackId);
-			console.log(`Requested track '${track.title}' (trackId: ${trackId}) is already cached!`);
-			resolve(track);
-		}
-	})
-}
-
 async function prepareServer(socket, sessionToken) {
-	const spotifyWebToken = await getSpotifyWebToken(sessionToken)
-	
-	// verify lobby track is chached with metadata
-	const trackId = await getLobbyTrackId(sessionToken);
-	const track = await AddTrack2Cache(trackId);
-	let trackImageURL = await getCachedTrackItem(trackId, 'ImageURL');
-
-	if (!trackImageURL) {
-		trackImageURL = await fetchSpotifyMetadata(trackId, spotifyWebToken);
-		setCachedTrackInfo(trackId,{ImageURL: trackImageURL});
-	}
+	const spotifyWebToken = await getSpotifyWebToken(sessionToken);
 
 	const res = {
-		trackId: trackId,
-		albumArtURL: trackImageURL,
-		title: track.title,
-		author: track.author,
 		spotifyWebToken: spotifyWebToken
 	}
 
-	if (track?.status !== "Failed") {
-		console.log(`Signaling ServerReady to session: ${sessionToken}`);
-		console.log(res)
-		socket.broadcast.emit("ServerReady",res);
-	} else {
-		console.log(`Signaling ServerError to session: ${sessionToken}`);
-		socket.broadcast.emit("ServerError");
-	}
+	console.log(`Signaling ServerReady to session: ${sessionToken}`, res);
+	socket.broadcast.emit("ServerReady",res);
 }
+
+async function handleQueueKaraokeTrackRequest(req, socket) {
+	const trackId = req.payload;
+	await addTrack2KaraokeQueue(trackId, req.sessionToken, req.clientId);
+	let karaokeQueue = await getKaraokeQueue(req.sessionToken);
+	socket.broadcast.emit("KarokeQueueUpdate", karaokeQueue);
+
+	fetchKaraokeTrack(trackId)
+	.then( async () => {
+		fetchLyrics(trackId, req.sessionToken)
+		.then( async () => {
+			await markTrackKaraokeReady(trackId);
+			karaokeQueue = await getKaraokeQueue(req.sessionToken);
+			socket.broadcast.emit("KarokeQueueUpdate", karaokeQueue);
+		})
+		.catch( async (error) => {
+			console.log(`Unable to fetch karaoke lyrics for track (trackId: ${trackId}) `, error);
+			await markTrackFailed(trackId);
+			karaokeQueue = await getKaraokeQueue(req.sessionToken);
+			socket.broadcast.emit("KarokeQueueUpdate", karaokeQueue);
+		})
+	})
+	.catch( async (error) => {
+		console.log(`Unable to fetch karaoke track (trackId: ${trackId}) `, error);
+		await markTrackFailed(trackId);
+		karaokeQueue = await getKaraokeQueue(req.sessionToken);
+		socket.broadcast.emit("KarokeQueueUpdate", karaokeQueue);
+	});
+}
+
+// async function handleQueueKaraokeTrackRequest(req, socket) {
+// 	const trackId = req.payload;
+// 	await addTrack2KaraokeQueue(trackId, req.sessionToken, req.clientId);
+// 	let karaokeQueue = await getKaraokeQueue(req.sessionToken);
+// 	socket.broadcast.emit("KarokeQueueUpdate", karaokeQueue);
+
+// 	let trackCached = false;
+// 	let lyricsReady = false;
+
+// 	fetchKaraokeTrack(trackId)
+// 	.then(async () => {
+// 		trackCached = true;
+// 		if (trackCached && lyricsReady) {
+// 			await markTrackKaraokeReady(trackId);
+// 			karaokeQueue = await getKaraokeQueue(req.sessionToken);
+// 			socket.broadcast.emit("KarokeQueueUpdate", karaokeQueue);
+// 		}
+
+// 	})
+// 	.catch((error) => {
+// 		console.log(`Unable to fetch karaoke track (trackId: ${trackId}) `, error);
+// 	});
+
+// 	fetchLyrics(trackId, req.sessionToken, fs)
+// 	.then(async (lyricsFilePath) => {
+// 		lyricsReady = true;
+// 		if (trackCached && lyricsReady) {
+// 			console.log('Lyrics successfully downloaded!', lyricsFilePath);
+// 			await markTrackKaraokeReady(trackId);
+// 			karaokeQueue = await getKaraokeQueue(req.sessionToken);
+// 			socket.broadcast.emit("KarokeQueueUpdate", karaokeQueue);
+// 		}
+// 	})
+// 	.catch(async (error) => {
+// 		console.log(`Unable to fetch karaoke lyrics for track (trackId: ${trackId}) `, error);
+// 		await markTrackFailed(trackId);
+// 		karaokeQueue = await getKaraokeQueue(req.sessionToken);
+// 		socket.broadcast.emit("KarokeQueueUpdate", karaokeQueue);
+// 	});
+
+// }

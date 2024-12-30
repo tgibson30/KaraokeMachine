@@ -5,13 +5,13 @@ import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
 
 export class DiscoverNewMusic_Module {
     constructor(params) {
-        this.moduleType = "DiscoverNewMusic_Module";
+        this.sceneType = "DiscoverNewMusic_Module";
         this.ctx = params.ctx;
         this.screenWidth = this.ctx.canvas.width;
         this.screenHeight = this.ctx.canvas.height;
 
-        this.finalizeModule = false;
-        this.moduleComplete = false;
+        this.finalizeScene = false;
+        this.sceneComplete = false;
         this.font = FONT;
         this.fadein = true;
         this.fadeout = false;
@@ -19,10 +19,7 @@ export class DiscoverNewMusic_Module {
         this.endbuffertime = 3000;
         this.ready = false;
 
-        this.playAttemptsRemaining = 10;
-        this.autoPlayPending = true;
-
-        this.trackId = MODULEPARAMS.trackId;
+        this.trackId = params.trackId;
         this.trackInfo = undefined;
         this.audioFader = undefined;
         this.canCall_audioFader = true;
@@ -65,7 +62,7 @@ export class DiscoverNewMusic_Module {
         if (this.ready && USER_INTERACTION_SET) {
             if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1000;
             else if (this.fadein) this.fadein = false;
-            else if (this.finalizeModule && this.opacity > 0) this.opacity = Math.max(this.opacity - timedelta/1500, 0);
+            else if (this.finalizeScene && this.opacity > 0) this.opacity = Math.max(this.opacity - timedelta/1500, 0);
             this.drawScreen(ctx, this.opacity, timedelta);
 
         } else if (!USER_INTERACTION_SET) {
@@ -76,11 +73,11 @@ export class DiscoverNewMusic_Module {
         }
 
         this.playTimeout -= timedelta;
-        if (this.playTimeout <= 0 && !this.finalizeModule) {
+        if (this.playTimeout <= 0 && !this.finalizeScene) {
             this.audioFader = new AudioFader("SILENCE");
-            this.finalizeModule = true;
-        } else if (this.finalizeModule && this.opacity <= 0 && this.audioFader.complete) {
-            this.moduleComplete = true;
+            this.finalizeScene = true;
+        } else if (this.finalizeScene && this.opacity <= 0 && this.audioFader.complete) {
+            this.sceneComplete = true;
         }
     }
 
@@ -145,7 +142,7 @@ export class DiscoverNewMusic_Module {
             this.artistScrollXPos = -this.screenWidth/2;
         }
 
-        ctx.fillStyle = "rgba(255, 255, 255, " + alpha*0.1 + ")";
+        ctx.fillStyle = "rgba(255, 255, 255, " + alpha*0.07 + ")";
         const textMetrics = ctx.measureText(this.titleScrollText);
         const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
         const numRows = (this.screenHeight/textHeight) + 1;

@@ -3,16 +3,16 @@ import { DEBUG_MODE, FONT } from "../../shared/settings.js";
 // based on the status of the application
 export class GettingStartedInfo_Module {
     constructor(params) {
-        this.moduleType = "GettingStartedInfo_Module";
+        this.sceneType = "GettingStartedInfo_Module";
 
         this.ctx = params.ctx;
         this.screenWidth = this.ctx.canvas.width;
         this.screenHeight = this.ctx.canvas.height;
         
-        this.phoneScreen_color = {r:176, g:39, b:225};
+        this.phoneScreen_color = {r:145, g:33, b:186};
 
-        this.finalizeModule = false;
-        this.moduleComplete = false;
+        this.finalizeScene = false;
+        this.sceneComplete = false;
         this.font = FONT;
         this.fadein = true;
         this.fadeout = false;
@@ -47,7 +47,7 @@ export class GettingStartedInfo_Module {
         
         //if (this.time < 1000) this.animationStage = 0;
 
-        if (this.subanimation_complete && !this.finalizeModule) {
+        if (this.subanimation_complete && !this.finalizeScene) {
             if (this.animationStage <= 0) {
                 this.animationStage = 1;
                 this.subanimation_duration = 4000;
@@ -67,10 +67,10 @@ export class GettingStartedInfo_Module {
         
         this.drawScreen(ctx, this.opacity, timedelta);
 
-        if (this.finalizeModule == true) {
+        if (this.finalizeScene == true) {
             if (this.endbuffertime <= 0) {
                 if (this.fadeout == false) this.fadeout = true;
-                if (this.opacity <= 0) this.moduleComplete = true;
+                if (this.opacity <= 0) this.sceneComplete = true;
             } else this.endbuffertime -= timedelta;
         }
     }
@@ -330,7 +330,7 @@ export class GettingStartedInfo_Module {
             if (this.subanimation_timer > (subanimation_prefadeinpause + subanimation_fadeintime + subanimation_postfadeinpause + subanimation_runtime + subanimation_prefadeoutpause)) {
                 this.subanimation_fadeout = true;
                 this.subanimation_complete = true;
-                this.finalizeModule = true;
+                this.finalizeScene = true;
             }
         }
 

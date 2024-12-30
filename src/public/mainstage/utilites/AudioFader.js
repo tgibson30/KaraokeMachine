@@ -1,4 +1,4 @@
-import { DEBUG_MODE } from "../../shared/settings.js";
+import { BASE_URL, DEBUG_MODE } from "../../shared/settings.js";
 import { getTrackInfo } from "./SpotifyPlayer.js";
 import { asyncDelay } from "./utils.js";
 
@@ -10,6 +10,10 @@ export class AudioFader {
     constructor(targetAudioType, targetTrackId, params) {
         this.targetType = targetAudioType;
         this.targetTrackId = targetTrackId;
+        if (targetAudioType === "FILE") {
+            this.trackURL = `${BASE_URL}/tracks?id=${this.targetTrackId}`;
+            this.targetAudioPlayer = new Audio(this.trackURL);
+        }
         this.targetVolume = params?.targetVolume?params.targetVolume:1;
         this.sourceAudioOut = false;
         this.transitionTime = params?.fadeTime?params.fadeTime:3000;
@@ -26,11 +30,11 @@ export class AudioFader {
         });
 
 
-        this.volumeDownRange_MP3 = 0;
-        this.currentVolume_MP3 = 0;
+        this.volumeDownRange_File = 0;
+        this.currentVolume_File = 0;
         if (AUDIO_PLAYER) {
-            this.currentVolume_MP3 = AUDIO_PLAYER.volume;
-            this.volumeDownRange_MP3 = AUDIO_PLAYER.volume;
+            this.currentVolume_File = AUDIO_PLAYER.volume;
+            this.volumeDownRange_File = AUDIO_PLAYER.volume;
         }
 
         AUDIO_NOW_PLAYING = undefined;
@@ -45,12 +49,12 @@ export class AudioFader {
                 await SPOTIFY_PLAYER.setVolume(this.currentVolume_Spotify);
             }
 
-            if (this.currentVolume_MP3 > 0) {
-                this.currentVolume_MP3 = Math.max(this.currentVolume_MP3 - (2*this.volumeDownRange_MP3/this.transitionTime)*timedelta, 0);
-                if (AUDIO_PLAYER) AUDIO_PLAYER.volume = this.currentVolume_MP3;
+            if (this.currentVolume_File > 0) {
+                this.currentVolume_File = Math.max(this.currentVolume_File - (2*this.volumeDownRange_File/this.transitionTime)*timedelta, 0);
+                if (AUDIO_PLAYER) AUDIO_PLAYER.volume = this.currentVolume_File;
             }
 
-            if (this.currentVolume_Spotify === 0 && this.currentVolume_MP3 === 0) {
+            if (this.currentVolume_Spotify === 0 && this.currentVolume_File === 0) {
                 if (AUDIO_PLAYER) if (!AUDIO_PLAYER.paused) AUDIO_PLAYER.pause();
                 if (await SPOTIFY_PLAYER.isPlaying()) {
                     await asyncDelay(500);
@@ -81,25 +85,49 @@ export class AudioFader {
                     this.complete = true;
                 }
 
-            } else if (this.targetType === "MP3") {
+            } else if (this.targetType === "FILE") {
                 if (this.autoPlayPending) {
-                    AUDIO_PLAYER = new Audio(`${BASE_URL}/tracks?id=${this.targetTrackId}`);
+                    AUDIO_PLAYER = this.targetAudioPlayer;
                     AUDIO_PLAYER.volume = 0;
                     AUDIO_PLAYER.play();
                     AUDIO_NOW_PLAYING = await getTrackInfo(this.targetTrackId);
                     this.autoPlayPending = false;
                 }
     
-                if (this.currentVolume_MP3 < this.targetVolume) {
-                    this.currentVolume_MP3 = Math.min(this.currentVolume_MP3 + (2*this.targetVolume/this.transitionTime)*timedelta, this.targetVolume);
-                    AUDIO_PLAYER.volume = this.currentVolume_MP3;
+                if (this.currentVolume_File < this.targetVolume) {
+                    this.currentVolume_File = Math.min(this.currentVolume_File + (2*this.targetVolume/this.transitionTime)*timedelta, this.targetVolume);
+                    AUDIO_PLAYER.volume = this.currentVolume_File;
                 }
 
-                if (this.currentVolume_MP3 === this.targetVolume) {
+                if (this.currentVolume_File === this.targetVolume) {
                     if (DEBUG_MODE) console.log("Track fade complete! Now playing track ID: " + this.targetTrackId);
                     this.complete = true;
                 }
             }
+        }
+    }
+
+    async pauseAudio() {
+        AUDIO_PLAYER.pause();
+        await asyncDelay(500);
+        SPOTIFY_PLAYER.pause();
+    }
+
+    async trackComplete() {
+        if (this.targetType === "SPOTIFY") {
+            // TODO: implement check player status
+            return false;
+        } else if (this.targetType === "FILE") {
+            return this.targetAudioPlayer?.currentTime >= this.targetAudioPlayer.duration;
+        }
+    }
+
+    async getPlaybackTimeMillis() {
+        if (this.targetType === "SPOTIFY") {
+            // TODO: implement check player status
+            return false;
+        } else if (this.targetType === "FILE") {
+            return this.targetAudioPlayer?.currentTime * 1000;
         }
     }
 }

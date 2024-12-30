@@ -14,7 +14,7 @@ async function fetchSpotifyMetadata(trackId, authorizationToken) {
         if (res.status === 200) {
             console.log('Spotify fetch request successful');
             const spotifyData = await res.json();
-            resolve(spotifyData.album.images[0].url);
+            resolve(spotifyData);
         } else if (res.status === 403) {
             // do something if reauthentication is needed
             resolve('');
@@ -37,6 +37,7 @@ async function getRandomSpotifyTrackFromPlaylist(sessionToken, playlistId) {
         return '';
     }
 
+    console.log("here");
     const playlistsData = await res.json();
     let URL = playlistsData.tracks.href;
     const trackIds = [];
@@ -98,4 +99,23 @@ async function getSpotifyWebToken(sessionToken) {
 	return rows[0].SpotifyWebToken;
 }
 
-module.exports = { fetchSpotifyMetadata, getRandomSpotifyTrackFromPlaylist };
+function getTrackIdFromMetadata(trackMetadata) {
+    return trackMetadata.id;
+}
+
+function getArtistsFromMetadata(trackMetadata, delimiter) {
+    console.log(trackMetadata.artists)
+    const delim = delimiter?delimiter:" "
+
+    const artists = trackMetadata.artists.reduce((accumulator, curArtistObj) => {
+        if (!accumulator) return curArtistObj.name;
+        else return accumulator + delim + curArtistObj.name;
+    }, "");
+    return artists;
+}
+
+function getTrackNameFromMetadata(trackMetadata) {
+    return trackMetadata.name;
+}
+
+module.exports = { fetchSpotifyMetadata, getRandomSpotifyTrackFromPlaylist, getArtistsFromMetadata, getTrackNameFromMetadata, getTrackIdFromMetadata };

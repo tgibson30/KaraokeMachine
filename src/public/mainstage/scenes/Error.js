@@ -2,13 +2,13 @@ import { FONT } from "../../shared/settings.js";
 
 export class Error_Module {
     constructor(params) {
-        this.moduleType = "Error_Module";
+        this.sceneType = "Error_Module";
         this.ctx = params.ctx;
         this.screenWidth = this.ctx.canvas.width;
         this.screenHeight = this.ctx.canvas.height;
 
-        this.finalizeModule = false;
-        this.moduleComplete = false;
+        this.finalizeScene = false;
+        this.sceneComplete = false;
         this.font = FONT;
         this.fadein = true;
         this.fadeout = false;
@@ -26,7 +26,7 @@ export class Error_Module {
 
         this.drawScreen(ctx, this.opacity);
 
-        if (this.opacity >= 1) this.moduleComplete = true;
+        if (this.opacity >= 1) this.sceneComplete = true;
     }
 
     drawScreen(ctx, alpha) {

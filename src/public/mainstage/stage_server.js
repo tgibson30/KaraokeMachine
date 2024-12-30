@@ -1,6 +1,7 @@
 import { loadSessionVariables } from "../shared/utilities.js";
 import { DEBUG_MODE, BASE_PLAYLIST_ID } from "../shared/settings.js";
 import { setupSocketEvents } from "./SocketEvents.js";
+import { getSceneObj } from "./getSceneObj.js";
 
 export class StageServer {
     constructor() {
@@ -8,7 +9,7 @@ export class StageServer {
         this.clientType = "display";
 
         const sessionVars = loadSessionVariables();
-        CURRENTMODULE = sessionVars.CURRENTMODULE;
+        CURRENTSCENE = sessionVars.CURRENTSCENE;
         USERLIST = sessionVars.USERLIST?sessionVars.USERLIST:[];
         RUNSESSION = sessionVars.RUNSESSION?sessionVars.RUNSESSION:false;
 
@@ -34,30 +35,30 @@ export class StageServer {
     }
 
 
-    requestNextModule() {
+    requestNextScene() {
         REQUESTSTATUS = "requested";
-        MODULEREADY = false;
+        SCENE_READY = false;
 
         let req = {
             clientId: CLIENTID,
             sessionToken: SESSIONTOKEN,
             clientType: this.getClientType()
         }
-        this.socket.emit('NewModuleRequest', req);
-        if (DEBUG_MODE) console.log("New module request sent:", req);
+        this.socket.emit('NewSceneRequest', req);
+        if (DEBUG_MODE) console.log("New scene request sent:", req);
     }
 
-    requestCurrentModule() {
+    requestCurrentScene() {
         REQUESTSTATUS = "requested";
-        MODULEREADY = false;
+        SCENE_READY = false;
 
         let req = {
             clientId: CLIENTID,
             sessionToken: SESSIONTOKEN,
             clientType: this.getClientType()
         }
-        this.socket.emit('CurrentModuleRequest', req);
-        if (DEBUG_MODE) console.log("Current module request sent:", req);
+        this.socket.emit('CurrentSceneRequest', req);
+        if (DEBUG_MODE) console.log("Current scene request sent:", req);
     }
 
     getSessionToken() {
@@ -72,8 +73,16 @@ export class StageServer {
         return this.clientType;
     }
 
-    getModule() {
-        return CURRENTMODULE;
+    getCurrentSceneName() {
+        return CURRENTSCENE;
+    }
+
+    getCurrentSceneObj(ctx) {
+        const params = MODULEPARAMS;
+        params.ctx = ctx;
+        params.sessionToken = SESSIONTOKEN;
+        const scene = getSceneObj(CURRENTSCENE, params);
+        return scene;
     }
 
     error() {
@@ -88,8 +97,8 @@ export class StageServer {
         return (REQUESTSTATUS === "resolved")
     }
 
-    moduleReady() {
-        return MODULEREADY;
+    sceneReady() {
+        return SCENE_READY;
     }
 
     initialized() {
