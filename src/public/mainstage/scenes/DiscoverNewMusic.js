@@ -32,7 +32,33 @@ export class DiscoverNewMusic_Module {
     }
 
     async update(timestamp,timedelta) {
-        let ctx = this.ctx;
+        if (!this.ready) {
+            await this.setupScene(timedelta);
+            return;
+        }
+
+        this.updateAudio(timedelta);
+
+        if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1000;
+        else if (this.fadein) {
+            this.fadein = false;
+        } else if (this.finalizeScene && this.opacity > 0) {
+            this.opacity = Math.max(this.opacity - timedelta/1500, 0);
+        }
+
+        this.drawScreen(this.opacity, timedelta);
+
+        this.playTimeout -= timedelta;
+        if (this.playTimeout <= 0 && !this.finalizeScene) {
+            this.audioFader = new AudioFader("SILENCE");
+            this.finalizeScene = true;
+        } else if (this.finalizeScene && this.opacity <= 0 && this.audioFader.complete) {
+            this.sceneComplete = true;
+        }
+    }
+
+    async setupScene(timedelta) {
+        const ctx = this.ctx;
 
         if (!this.trackInfo) {
             const trackResp = await getTrackInfo(this.trackId);
@@ -48,40 +74,28 @@ export class DiscoverNewMusic_Module {
             if (!this.audioFader) this.audioFader = new AudioFader("SPOTIFY", this.trackId, {pos: pos});
         }
 
-        if (USER_INTERACTION_SET && this.audioFader) {
-            if (!this.audioFader.complete && this.canCall_audioFader) {
-                this.audioFader.update(timedelta).then(() => this.canCall_audioFader = true);
-                this.canCall_audioFader = false;
-            }
-        }
-
-        if (AUDIO_NOW_PLAYING?.id === this.trackId) {
+        if (this.audioFader?.nowPlaying?.id === this.trackId) {
             this.ready = true;
         }
 
-        if (this.ready && USER_INTERACTION_SET) {
-            if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1000;
-            else if (this.fadein) this.fadein = false;
-            else if (this.finalizeScene && this.opacity > 0) this.opacity = Math.max(this.opacity - timedelta/1500, 0);
-            this.drawScreen(ctx, this.opacity, timedelta);
-
-        } else if (!USER_INTERACTION_SET) {
+        if (USER_INTERACTION_SET) this.updateAudio(timedelta);
+        else {
             ctx.save();
             ctx.translate(this.screenWidth/2, this.screenHeight/2);
             ClickToStart_Overlay(ctx, 1);
             ctx.restore();
         }
+    }
 
-        this.playTimeout -= timedelta;
-        if (this.playTimeout <= 0 && !this.finalizeScene) {
-            this.audioFader = new AudioFader("SILENCE");
-            this.finalizeScene = true;
-        } else if (this.finalizeScene && this.opacity <= 0 && this.audioFader.complete) {
-            this.sceneComplete = true;
+    updateAudio(timedelta) {
+        if (!this.audioFader.complete && this.canCall_audioFader) {
+            this.audioFader.update(timedelta).then(() => this.canCall_audioFader = true);
+            this.canCall_audioFader = false;
         }
     }
 
-    drawScreen(ctx, alpha, timedelta) {
+    drawScreen (alpha, timedelta) {
+        const ctx = this.ctx
         ctx.clearRect(0,0,this.screenWidth,this.screenHeight);
 
         ctx.save();

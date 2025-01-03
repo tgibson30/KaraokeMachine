@@ -7,6 +7,8 @@ export class Startup_Module {
         this.sceneType = "Startup_Module";
         this.params = params;
         ctx = params.ctx;
+
+        this.ready = true;
         this.sceneComplete = false;
         this.fadeout = false;
         this.title_opacity = 0;

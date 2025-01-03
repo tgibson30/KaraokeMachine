@@ -11,6 +11,7 @@ export class GettingStartedInfo_Module {
         
         this.phoneScreen_color = {r:145, g:33, b:186};
 
+        this.ready = true;
         this.finalizeScene = false;
         this.sceneComplete = false;
         this.font = FONT;

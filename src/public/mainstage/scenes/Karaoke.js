@@ -31,7 +31,7 @@ export class Karaoke_Scene {
         this.canCall_audioFader = true;
 
         this.lyrics;
-        LYRICS_OFFSET = 0;
+        LYRICS_OFFSET = 500;
         this.lyricFontSize = MAX_LYRICS_FONT_SIZE;
         this.activeLyricLine = -3;
         this.prevLyricLine = -3
@@ -48,6 +48,9 @@ export class Karaoke_Scene {
         this.openingScreenDelay = 3000;
         this.openingScreenPhase = 0;
         this.ctx.restore();
+
+        this.trackStartDelay = 1000;
+        this.playbackStarted = false;
     }
 
     async update(timestamp, timedelta) {
@@ -67,6 +70,13 @@ export class Karaoke_Scene {
         }
         
         this.drawScreen(this.opacity, timedelta);
+
+        if (this.trackStartDelay <= 0 && !this.playbackStarted) {
+            await this.audioFader.playAudio();
+            this.playbackStarted = true;
+        } else {
+            this.trackStartDelay -= timedelta;
+        }
 
         if ((await this.audioFader.trackComplete() || SKIP_SCENE) && !this.finalizeScene) {
             if (DEBUG_MODE && SKIP_SCENE) console.log("Skip requested detected! Finalizing current scene...");
@@ -94,7 +104,7 @@ export class Karaoke_Scene {
                 duration: trackResp.duration_ms
             };
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
-            if (!this.audioFader) this.audioFader = new AudioFader(this.sceneAudioType, this.trackId);
+            if (!this.audioFader) this.audioFader = new AudioFader(this.sceneAudioType, this.trackId, {autoPlay: false});
         }
 
         if (!this.lyrics) {
@@ -107,7 +117,7 @@ export class Karaoke_Scene {
             }
         }
 
-        if (AUDIO_NOW_PLAYING?.id === this.trackId) {
+        if (this.audioFader?.nowPlaying?.id === this.trackId) {
             this.ready = true;
         }
 
@@ -142,7 +152,7 @@ export class Karaoke_Scene {
         ctx.fillRect(-this.screenWidth/2, -this.screenWidth/2, this.screenWidth, this.screenWidth)
         ctx.restore();
 
-        if ((this.openingScreenDelay > 0) || (this.openingScreenPhase < 1)) this.drawOpeningScreen(this.opacity, timedelta)
+        if (this.openingScreenPhase < 1) this.drawOpeningScreen(this.opacity, timedelta)
         this.drawLyrics(timedelta, alpha);
 
         ctx.restore();
@@ -151,10 +161,10 @@ export class Karaoke_Scene {
     drawOpeningScreen(alpha, timedelta) {
         const ctx = this.ctx;
         ctx.save();
-        this.openingScreenDelay -= timedelta;
+        //this.openingScreenDelay -= timedelta;
 
         let u;
-        if (this.openingScreenDelay <= 0) {
+        if (this.activeLyricLine >= 0) {
             this.openingScreenPhase = Math.min(this.openingScreenPhase + timedelta/500, 1);
             u = this.easeInOutFunc(this.openingScreenPhase);
         } else {
@@ -241,7 +251,7 @@ export class Karaoke_Scene {
     }
 
     async setActiveLyric() {
-        if (this.openingScreenDelay > 0) return; // don't change the active lyric line if we're still in the open screen phase
+        //if (this.openingScreenDelay > 0) return; // don't change the active lyric line if we're still in the open screen phase
 
         const trackTime = await this.audioFader.getPlaybackTimeMillis() + LYRICS_OFFSET;
 
@@ -252,16 +262,16 @@ export class Karaoke_Scene {
         }
     }
 
-    calculateLyricOffset() {
-        const lastLineTimestamp = this.lyrics[this.lyrics.length-1].timestamp;
-        const trackDurationMillis = this.audioFader.targetAudioPlayer.duration * 1000;
-        const offset = (trackDurationMillis - lastLineTimestamp);
-        console.log("Track duration:", trackDurationMillis);
-        console.log("Calcuated offset:", offset);
-        for (let line = 0; line < this.lyrics.length; line++) {
-            //this.lyrics[line].timestamp -= offset; 
-        }
-    }
+    // calculateLyricOffset() {
+    //     const lastLineTimestamp = this.lyrics[this.lyrics.length-1].timestamp;
+    //     const trackDurationMillis = this.audioFader.targetAudioPlayer.duration * 1000;
+    //     const offset = (trackDurationMillis - lastLineTimestamp);
+    //     console.log("Track duration:", trackDurationMillis);
+    //     console.log("Calcuated offset:", offset);
+    //     for (let line = 0; line < this.lyrics.length; line++) {
+    //         //this.lyrics[line].timestamp -= offset; 
+    //     }
+    // }
 
     signalError(errMsg) {
         this.errFlag = true;

@@ -3,6 +3,7 @@ import { loadSessionVariables } from "../shared/utilities.js";
 import { StageServer } from "./stage_server.js";
 import { getSceneObj } from "./getSceneObj.js";
 import { SpotifyPlayer } from "./utilites/SpotifyPlayer.js";
+import { LoadingScreen } from "./overlays/LoadingScreen.js";
 
 function  handleClick() {
     USER_INTERACTION_SET = true;
@@ -32,15 +33,18 @@ initializeSession();
 const server = new StageServer(document);
 
 let nowPlaying = undefined;
+const loadingScreen = new LoadingScreen(ctx);
+
 let lasttime = undefined;
 let timedelta = undefined;
+let lastTimeScenePlayed = undefined;
 
 async function loop (timestamp) {
     if (!lasttime) lasttime = timestamp;
+    timedelta = timestamp - lasttime;
 
     if (nowPlaying) {
         if ( !nowPlaying.sceneComplete ) {
-            timedelta = timestamp - lasttime;
                 await nowPlaying.update(timestamp, timedelta)
             try {
                 //await nowPlaying.update(timestamp, timedelta)
@@ -64,7 +68,6 @@ async function loop (timestamp) {
             }
         }
     } else if (server.initialized() && initializePending) {
-
         //if there was a scene saved in session storage, we might have have restarted the browser. In that case check with the server to get current session
         if(server.getCurrentSceneName()) {
             server.requestCurrentScene();
@@ -76,9 +79,16 @@ async function loop (timestamp) {
             server.requestNextScene();
         }
         if (server.error()) nowPlaying = signalError(server.errorMsg());
-
         updateModuleFlag = true;
         initializePending = false;
+    }
+
+    if ((updateModuleFlag || !nowPlaying?.ready) && USER_INTERACTION_SET) {
+        if ((timestamp - lastTimeScenePlayed) >= 1000) {
+            loadingScreen.update(timedelta);
+        }
+    } else {
+        lastTimeScenePlayed = timestamp;
     }
 
     if (updateModuleFlag && server.sceneReady() && !errFlag) {

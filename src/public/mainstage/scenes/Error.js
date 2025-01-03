@@ -14,7 +14,7 @@ export class Error_Module {
         this.fadeout = false;
         this.opacity = 0;
         this.endbuffertime = 3000;
-
+        this.ready = true;
         this.errMsg = params.errMsg;
     }
 
