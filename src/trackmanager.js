@@ -1,5 +1,5 @@
 const { exec } = require('child_process');
-const { cachedKaraokeTrackExists, markTrackKaraokeReady, cachedTrackExists, addTrack2TrackCache, getCachedTrackPath, updateCachedTrackPath } = require('./SQLQueries');
+const { cachedKaraokeTrackExists, markTrackKaraokeReady, cachedTrackExists, addTrack2TrackCache, getCachedTrackPath, updateCachedTrackPath } = require('./SQL');
 const { findFile } = require('./fileUtils');
 
 async function fetchKaraokeTrack(trackId) {

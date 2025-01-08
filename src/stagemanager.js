@@ -1,5 +1,5 @@
 const { getRandomSpotifyTrackFromPlaylist } = require("./spotify");
-const { saveSessionCurrentModule, saveSessionModuleParams, getCachedTrackPath, getCachedLyricsPath, getNextKaraokeTrack, markKaraokeTrackPlayed } = require("./SQLQueries");
+const { saveSessionCurrentModule, saveSessionModuleParams, getCachedTrackPath, getCachedLyricsPath, getNextKaraokeTrack, getKaraokeQueue, markKaraokeTrackRequestPlaying, markKaraokeTrackRequestPlayed, getAllSocketConnectionIdsForSession, saveSessionBasePlaylist } = require("./SQL");
 
 class StageManager {
     constructor(sessionToken, params){
@@ -18,6 +18,7 @@ class StageManager {
                 break;
 
             case "lobby":
+                this.currentSceneParams = {};
                 this.currentSceneParams.trackId = await getRandomSpotifyTrackFromPlaylist(this.sessionToken, this.basePlaylistId);
 
                 if (!this.currentSceneParams.trackId) {
@@ -45,11 +46,15 @@ class StageManager {
             case "karaoke":
                 this.currentScene = "karaoke";
 
-                const track = await getNextKaraokeTrack(this.sessionToken);
+                const trackRequest = (await getNextKaraokeTrack(this.sessionToken));
                 this.currentSceneParams = {};
-                this.currentSceneParams.trackId = track.trackId;
+                this.currentSceneParams.clientId = trackRequest.clientId;
+                this.currentSceneParams.trackId = trackRequest.trackId;
 
-                await markKaraokeTrackPlayed(track.trackId, this.sessionToken, track.clientId);
+                await markKaraokeTrackRequestPlaying(trackRequest.trackId, this.sessionToken, trackRequest.clientId);
+                const karaokeQueue = await getKaraokeQueue(this.sessionToken);
+                this.broadcastToAllClients(this.sessionToken, "KarokeQueueUpdate", karaokeQueue);
+
                 break;
 
             case "error":
@@ -69,6 +74,7 @@ class StageManager {
 
         saveSessionCurrentModule(this.sessionToken, this.currentScene);
         saveSessionModuleParams(this.sessionToken, JSON.stringify(this.currentSceneParams));
+        saveSessionBasePlaylist(this.sessionToken, this.basePlaylistId);
 
         return {
             scene: this.currentScene,
@@ -90,6 +96,16 @@ class StageManager {
     }
 
     async getNextScene() {
+        // 
+        if (this.currentScene === "karaoke") {
+            const trackId = this.currentSceneParams.trackId;
+            const clientId = this.currentSceneParams.clientId;
+
+            await markKaraokeTrackRequestPlayed(trackId, this.sessionToken, clientId);
+            const karaokeQueue = await getKaraokeQueue(this.sessionToken);
+            this.broadcastToAllClients(this.sessionToken, "KarokeQueueUpdate", karaokeQueue);
+        }
+
         // these scenes should only run once
         if (this.currentScene === "") this.currentScene = "startup";
         else if (this.currentScene === "startup") this.currentScene = "lobby";
@@ -121,6 +137,15 @@ class StageManager {
     overrideScene(sceneName) {
         this.currentScene = sceneName;
         if (sceneName === "startup") initialize();
+    }
+
+    async broadcastToAllClients(sessionToken, message, payload) {
+        const clientSocketIds = await getAllSocketConnectionIdsForSession(sessionToken);
+        console.log(clientSocketIds);
+    
+        for (const client of clientSocketIds) {
+            global.io.to(client.socketConnectionId).emit(message, payload);
+        }
     }
 }
 

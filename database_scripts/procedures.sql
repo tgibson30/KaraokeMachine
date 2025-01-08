@@ -352,8 +352,8 @@ BEGIN
    AND Status <> 'played';
 END;
 
-DROP PROCEDURE IF EXISTS MarkKaraokeTrackPlayed;
-CREATE PROCEDURE MarkKaraokeTrackPlayed(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20))
+DROP FUNCTION IF EXISTS GetRequestKey;
+CREATE FUNCTION GetRequestKey(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20)) RETURNS int
 DETERMINISTIC
 BEGIN
    DECLARE _requestingClientKey int;
@@ -363,14 +363,77 @@ BEGIN
    SELECT ClientKey INTO _requestingClientKey FROM Clients WHERE ClientId = _clientId;
    SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
    
-   SELECT RequestKey INTO _requestKey
+   SET _requestKey = (
+   SELECT RequestKey
    FROM KaraokeTrackRequests
    WHERE RequestingClientKey = _requestingClientKey
    AND SessionKey = _sessionKey
    AND RequestedTrackId = _trackId
-   AND Status = 'ready';
+   AND Status <> 'played'
+   ORDER BY RequestKey
+   LIMIT 1
+   );
+
+   RETURN _requestKey;
+END;
+
+DROP PROCEDURE IF EXISTS MarkKaraokeTrackRequestPlaying;
+CREATE PROCEDURE MarkKaraokeTrackRequestPlaying(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _requestKey int;
+   SET _requestKey = GetRequestKey(_trackId , _sessionToken, _clientId);
+
+   UPDATE KaraokeTrackRequests
+   SET Status = 'playing'
+   WHERE RequestKey = _requestKey;
+END;
+
+DROP PROCEDURE IF EXISTS MarkKaraokeTrackRequestPlayed;
+CREATE PROCEDURE MarkKaraokeTrackRequestPlayed(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _requestKey int;
+   SET _requestKey = GetRequestKey(_trackId, _sessionToken, _clientId);
 
    UPDATE KaraokeTrackRequests
    SET Status = 'played'
    WHERE RequestKey = _requestKey;
+END;
+
+DROP PROCEDURE IF EXISTS SaveSocketConnectionId;
+CREATE PROCEDURE SaveSocketConnectionId(_clientId varchar(20), _socketId varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _clientKey int;
+   SELECT ClientKey INTO _clientKey FROM Clients WHERE ClientId = _clientId;
+
+   UPDATE Clients
+   SET SocketConnectionId = _socketId
+   WHERE ClientKey = _clientKey;
+END;
+
+DROP FUNCTION IF EXISTS GetStageClientId;
+CREATE FUNCTION GetStageClientId( _sessionToken varchar(4)) RETURNS varchar(20)
+DETERMINISTIC
+BEGIN
+   DECLARE _clientId varchar(20);
+   DECLARE _sessionKey int;
+
+   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+   SELECT ClientId INTO _clientId FROM Clients WHERE SessionKey = _sessionKey AND ClientType = 'display';
+
+   RETURN _clientId;
+END;
+
+DROP PROCEDURE IF EXISTS SetSessionBasePlaylist;
+CREATE PROCEDURE SetSessionBasePlaylist(_playlistId varchar(100), _sessionToken varchar(4))
+DETERMINISTIC
+BEGIN
+   DECLARE _sessionKey int;
+   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+
+   UPDATE Sessions
+   SET BasePlaylistId = _playlistId
+   WHERE SessionKey = _sessionKey;
 END;

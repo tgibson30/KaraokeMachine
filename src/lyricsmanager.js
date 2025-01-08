@@ -1,7 +1,8 @@
 const { exec } = require('child_process');
-const { addLyrics2TrackCache, getSpotifyWebToken, cachedLyricsExists, getCachedLyricsPath } = require('./SQLQueries');
+const { addLyrics2TrackCache, getSpotifyWebToken, cachedLyricsExists, getCachedLyricsPath } = require('./SQL');
 const { fetchSpotifyMetadata, getArtistsFromMetadata, getTrackNameFromMetadata, getTrackIdFromMetadata } = require('./spotify');
 const { findFile, moveFile } = require('./fileUtils');
+const { sendOpenAIRequest } = require('./OpenAI');
 
 async function fetchLyrics(trackId, sessionToken) {
     return new Promise(async (resolve, reject) => {
@@ -21,26 +22,55 @@ async function fetchLyrics(trackId, sessionToken) {
             await addLyrics2TrackCache(trackId, lyricsFilePath);
             resolve(lyricsFilePath);
             
-        } else if (await findFile(tracksStagingDirectory, `${trackId}.lrc`)) { // check the staging directory in case spotdl was able to fetch lyrics along with the track file
-            console.log("INFO: Lyrics file has already been downloaded via track downloader. Moving to lyrics directory.");
+        } else {
+            const webToken = await getSpotifyWebToken(sessionToken);
+            const trackMetadata = await fetchSpotifyMetadata(trackId, webToken);
             const sourceFilePath = `${tracksStagingDirectory}/${trackId}.lrc`;
             const targetFilePath = `${lyricsDirectory}/${trackId}.lrc`;
             
-            await moveFile(sourceFilePath, targetFilePath);
-            await addLyrics2TrackCache(trackId, targetFilePath);
-            resolve(targetFilePath);
+            let lyricsScore = 0;
+            const passingScore = 80;
+            
+            if (await findFile(tracksStagingDirectory, `${trackId}.lrc`)) { // check the staging directory in case spotdl was able to fetch lyrics along with the track file
+                console.log("INFO: Lyrics file has already been downloaded via track downloader. Moving to lyrics directory. Validating lyrics...");
+                
+                try {
+                    lyricsScore = await validateLyrics(trackMetadata, sourceFilePath);
+                } catch (error) {
+                    reject(`ERROR: Unable to validate lyrics for track (trackId:${trackId})`, error);
+                }
+            }
 
-        } else { // try to fetch lyrics with syncedlyrics
-            const webToken = await getSpotifyWebToken(sessionToken);
-            const trackMetadata = await fetchSpotifyMetadata(trackId, webToken);
+            if (lyricsScore >= passingScore) {
+                console.log("Valdiation score:", lyricsScore, "Result:", (lyricsScore >= passingScore)?"PASS":"FAIL");
+                await moveFile(sourceFilePath, targetFilePath);
+                await addLyrics2TrackCache(trackId, targetFilePath);
+                resolve(targetFilePath);
+            
+            } else { // try to fetch lyrics with syncedlyrics if lyrics from spotdl wasn't found or don't match
+                //TODO: delete the mismatch .lrc from the staging folder
+                console.log("Performing failover lyrics fetch...");
+                downloadLyrics(trackMetadata)
+                .then( async (lyricsFilePath) => {
+                    console.log("Validating lyrics...")
+                    try {
+                        lyricsScore = await validateLyrics(trackMetadata, lyricsFilePath);
+                    } catch (error) {
+                        reject(`ERROR: Unable to validate lyrics for track (trackId:${trackId})`, error);
+                    }
 
-            downloadLyrics(trackMetadata)
-            .then( async (lyricsFilePath) => {
-                await addLyrics2TrackCache(trackId, lyricsFilePath);
-                resolve(lyricsFilePath);
-            }).catch((error) => {
-                reject(error);
-            })
+                    console.log("Valdiation score:", lyricsScore, "Result:", (lyricsScore >= passingScore)?"PASS":"FAIL");
+                    if (lyricsScore >= passingScore) {
+                        await addLyrics2TrackCache(trackId, lyricsFilePath);
+                        resolve(lyricsFilePath);
+                    } else {
+                        reject(`ERROR: Unable find matching lyrics for track (trackId:${trackId})`);
+                    }
+                
+                }).catch((error) => {
+                    reject(error);
+                })
+            }
         }
     })
 }
@@ -77,4 +107,67 @@ async function downloadLyrics(trackMetadata) {
     })
 }
 
+async function validateLyrics(trackMetadata, filePath) {
+    const trackName = getTrackNameFromMetadata(trackMetadata);
+    const artist = getArtistsFromMetadata(trackMetadata);
+
+    const lyrics = await getLyrics(filePath);
+
+    const prompt = await generateLyricsValidationPrompt(trackName, artist, lyrics);
+    const results = await sendOpenAIRequest(prompt);
+
+    const jsonResult = JSON.parse(results.replace('```json', '').replace('```', ''));
+
+    return jsonResult?.score;
+}
+
+async function getLyrics(filePath) {
+    const fs = require('node:fs/promises');
+    try {
+        return await fs.readFile(filePath, { encoding: 'utf8' });
+      } catch (err) {
+        console.log("ERROR:", err);
+      }
+}
+
+async function generateLyricsValidationPrompt(trackName, artist, lyrics) {
+    return `
+    You are a helpful assistant designed to evaluate the accuracy of lyrics.
+    You will be provided a song title and the artist (or artists). You will also be provided the lyrics that I think belong to that song.
+    
+    Your task is to evaluate the accuracy of the provided lyrics to the official lyrics as publicly available on the internet.
+    
+    Calculate an accuracy score ranging from 0 to 100 where 0 means the provided lyrics are completely different from the official lyrics, and 100 means the provided lyrics are a perfect match.
+
+    **Return only a JSON object** with the following one property:
+
+    - "score": an integer ranging from 0 to 100 indicating how closely the provided lyrics match the offical lyrics.
+
+    This JSON property must always be present.
+
+    Do not include any additional text or explanations outside the JSON object.
+
+    SONG: ${trackName}
+    ARTIST: ${artist}
+    LYRICS: ${lyrics}
+    `
+
+    // return `
+    // You are a helpful assistant designed to validate the accuracy of lyrics.
+    // You will also be provided a song title and the artist (or artists). You will also be provided the lyrics that I think belong to that song.
+    
+    // Your task is to evaluate the accuracy of the provided lyrics to the official lyrics as publicly available on the internet.
+    
+    // In your response, provide an accuracy score where 0 means the provided lyrics are completely different from the official lyrics, and 100 means the provided lyrics are a perfect match.
+    
+    // Also, explain why you gave the score you did.
+
+    // SONG: ${trackName}
+    // ARTIST: ${artist}
+    // LYRICS:
+    // ${lyrics}
+    // `
+}
+
 module.exports = { fetchLyrics }
+

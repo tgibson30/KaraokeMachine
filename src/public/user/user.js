@@ -158,9 +158,7 @@ if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a 
         const webToken = await getSpotifyWebToken();
         if (webToken) {
             if (DEBUG_MODE) console.log("Spotify web token successfully generated and sent to server");
-            saveSessionVariables({spotifyRequestToken:webToken});
             server.sendRequest("SpotifyWebToken",webToken);
-            //spotifyConnect.disabled = true;
         } else {
             if (DEBUG_MODE) console.log("There was an issue generating the web token");
         }

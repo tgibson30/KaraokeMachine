@@ -9,7 +9,8 @@ CREATE TABLE Sessions (
     NextModule varchar(50),
     CurrentModuleParams BLOB,
     SpotifyWebToken varchar(500),
-    MasterClientId varchar(20)
+    MasterClientId varchar(20),
+    BasePlaylistId varchar(100)
 );
 
 DROP TABLE IF EXISTS Clients;
@@ -17,7 +18,8 @@ CREATE TABLE Clients (
     ClientKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
     ClientId varchar(20),
     ClientType varchar(20),
-    SessionKey int, 
+    SessionKey int,
+    SocketConnectionId  varchar(20),
     StartTime datetime NOT NULL,
     EndTime datetime,
     Status varchar(50) NOT NULL

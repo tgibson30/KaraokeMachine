@@ -106,6 +106,10 @@ export class UserServer {
             MODULEREADY = true;
             REQUESTSTATUS = "resolved";
         });
+
+        this.socket.on('KarokeQueueUpdate', res => {
+            if (DEBUG_MODE) console.log("Update to karaoke queue detected!", res)
+        });
     }
 
     sendRequest(requestType, payload) {
@@ -116,7 +120,10 @@ export class UserServer {
             payload: payload
         }
         this.socket.emit(requestType, req);
-        if (DEBUG_MODE) console.log("Request sent:", requestType, req);
+        if (DEBUG_MODE) {
+            if (requestType === "SpotifyWebToken") console.log("Request sent:", requestType, "[Private]");
+            else console.log("Request sent:", requestType, req);
+        }
     }
 
     getRequestStatus() {

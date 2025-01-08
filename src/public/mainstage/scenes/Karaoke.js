@@ -32,9 +32,10 @@ export class Karaoke_Scene {
 
         this.lyrics;
         LYRICS_OFFSET = 500;
-        this.lyricFontSize = MAX_LYRICS_FONT_SIZE;
-        this.activeLyricLine = -3;
-        this.prevLyricLine = -3
+        this.lyricFontSize = 7 //MAX_LYRICS_FONT_SIZE;
+        this.lyricsScreenBufferSize = 20;
+        this.activeLyricLine = -4;
+        this.prevLyricLine = -4
         this.lyricsPhase = 0;
         this.lyrcisMaxWidth;
         this.updateLine = false;
@@ -45,11 +46,10 @@ export class Karaoke_Scene {
         const textMetrics = this.ctx.measureText("example text");
         const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
         this.targetOpeningScreenYPos = -this.screenHeight/2 - (2*textHeight);
-        this.openingScreenDelay = 3000;
         this.openingScreenPhase = 0;
         this.ctx.restore();
 
-        this.trackStartDelay = 1000;
+        this.trackStartDelay = 2000;
         this.playbackStarted = false;
     }
 
@@ -60,7 +60,7 @@ export class Karaoke_Scene {
         }
 
         this.updateAudio(timedelta);
-        await this.setActiveLyric();
+        await this.setActiveLyricLine();
 
         if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1000;
         else if (this.fadein) {
@@ -113,7 +113,9 @@ export class Karaoke_Scene {
                 this.signalError("There was an error fetching lyrics for the requested track (trackId: " + this.trackId)
             } else {
                 if (DEBUG_MODE) console.log("Lyrics fetched: ",this.lyrics)
-                this.resizeLyrics();
+                //this.resizeLyrics();
+                this.lyrics = this.restructureLyrics(this.lyrics);
+                if (DEBUG_MODE) console.log("Lyics restructured:", this.lyrics);
             }
         }
 
@@ -161,7 +163,6 @@ export class Karaoke_Scene {
     drawOpeningScreen(alpha, timedelta) {
         const ctx = this.ctx;
         ctx.save();
-        //this.openingScreenDelay -= timedelta;
 
         let u;
         if (this.activeLyricLine >= 0) {
@@ -179,8 +180,8 @@ export class Karaoke_Scene {
         ctx.fillText(this.trackInfo.title, -ctx.measureText(this.trackInfo.title).width/2, ypos);
         
         // artist
-        ctx.font = "2.5rem " + this.font;
-        ctx.fillText(this.trackInfo.artist, -ctx.measureText(this.trackInfo.artist).width/2, ypos+80);
+        ctx.font = "4rem " + this.font;
+        ctx.fillText(this.trackInfo.artist, -ctx.measureText(this.trackInfo.artist).width/2, ypos+100);
     
         ctx.restore();
     }
@@ -207,59 +208,145 @@ export class Karaoke_Scene {
         const u = this.easeInOutFunc(this.lyricsPhase);
 
         const spacing = 2*textHeight;
-        for (let line = 0; line < this.lyrics.length; line++) {
-            const lyric = this.lyrics[line].lyric;
+        for (let i = 0; i < this.lyrics.length; i++) {
+            const lyric = this.lyrics[i].lyric;
             const textWidth = ctx.measureText(lyric).width;
-            const ypos = ((1-u) * (line - this.prevLyricLine) * spacing) + (u * (line - this.activeLyricLine) * spacing);
-            ctx.fillStyle = (line === this.activeLyricLine)?activeColor:inactiveColor;
+            const ypos = ((1-u) * (i - this.prevLyricLine) * spacing) + (u * (i - this.activeLyricLine) * spacing);
+            ctx.fillStyle = (this.lyrics[i].positioningLine === this.activeLyricLine)?activeColor:inactiveColor;
             ctx.fillText(lyric, -textWidth/2, ypos);
         }
 
         ctx.restore();
     }
 
-    // in case there are any lines in the lyrics that out run off the screen, srink the overall size
-    // of lyics to fit
-    resizeLyrics() {
-        const ctx = this.ctx;
-        ctx.save();
+    // updateLyricTimestamps(timedelta) {
+    //     for (let line = 0; line < this.lyrics.length; line++) {
+    //         this.lyrics[line].timestamp -= timedelta;
+    //         if (this.lyrics[line].timestamp <= 0 && line > this.activeLyricLine) {
+    //             this.activeLyricLine = line;
+    //         }
+    //     }
+    // }
 
-        ctx.font = this.lyricFontSize + "rem " + this.font;
-        
-        let maxLyricWidth = 0;
-        for (let line = 0; line < this.lyrics.length; line++) {
-            const curLineWidth = ctx.measureText(this.lyrics[line].lyric).width;
-            maxLyricWidth = Math.max(maxLyricWidth, curLineWidth);
-        }
-
-        const maxAllowedWidth = this.screenWidth-50;
-        if (maxLyricWidth > this.screenWidth+20) {
-            const srinkRatio = maxAllowedWidth/maxLyricWidth;
-            this.lyricFontSize = parseFloat((this.lyricFontSize*srinkRatio).toFixed(1));
-        }
-        
-        this.ctx.restore();
-    }
-
-    updateLyricTimestamps(timedelta) {
-        for (let line = 0; line < this.lyrics.length; line++) {
-            this.lyrics[line].timestamp -= timedelta;
-            if (this.lyrics[line].timestamp <= 0 && line > this.activeLyricLine) {
-                this.activeLyricLine = line;
-            }
-        }
-    }
-
-    async setActiveLyric() {
-        //if (this.openingScreenDelay > 0) return; // don't change the active lyric line if we're still in the open screen phase
-
+    async setActiveLyricLine() {
+        if (!this.playbackStarted) return;
         const trackTime = await this.audioFader.getPlaybackTimeMillis() + LYRICS_OFFSET;
 
-        for (let line = 0; line < this.lyrics.length; line++) {
-            if (trackTime > this.lyrics[line].timestamp) {
-                this.activeLyricLine = line;
+        for (let i = 0; i < this.lyrics.length; i++) {
+            if (trackTime > this.lyrics[i].timestamp) {
+                this.activeLyricLine = this.lyrics[i].positioningLine;
             }
         }
+    }
+
+    // in case there are any lines in the lyrics that out run off the screen, srink the overall size
+    // of lyics to fit
+    // resizeLyrics() {
+    //     const ctx = this.ctx;
+    //     ctx.save();
+
+    //     ctx.font = this.lyricFontSize + "rem " + this.font;
+        
+    //     let maxLyricWidth = 0;
+    //     for (let line = 0; line < this.lyrics.length; line++) {
+    //         const curLineWidth = ctx.measureText(this.lyrics[line].lyric).width;
+    //         maxLyricWidth = Math.max(maxLyricWidth, curLineWidth);
+    //     }
+
+    //     const maxAllowedWidth = this.screenWidth-50;
+    //     if (maxLyricWidth > this.screenWidth+20) {
+    //         const srinkRatio = maxAllowedWidth/maxLyricWidth;
+    //         this.lyricFontSize = parseFloat((this.lyricFontSize*srinkRatio).toFixed(1));
+    //     }
+        
+    //     this.ctx.restore();
+    // }
+
+    restructureLyrics(oldLyrics) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.font = this.lyricFontSize + "rem " + this.font;
+
+        let newLyrics = [];
+        const maxWidth = this.screenWidth - (2*this.lyricsScreenBufferSize);
+
+        for (let i = 0; i < oldLyrics.length; i++) {
+            const lineWidth = ctx.measureText(oldLyrics[i].lyric).width;
+            if (lineWidth > maxWidth) {
+                const brokenLyrics = this.breakUpLyric(oldLyrics[i].lyric);
+                for (let j = 0; j < brokenLyrics.length; j++) {
+                    newLyrics.push({ lineGroup: i, timestamp: oldLyrics[i].timestamp, lyric: brokenLyrics[j] })
+                }
+
+            } else {
+                newLyrics.push({ lineGroup: i, timestamp: oldLyrics[i].timestamp, lyric: oldLyrics[i].lyric });
+            }
+        }
+
+        for (let i = 0; i < oldLyrics.length; i++) {
+            const lyricGroupIndicies = [];
+            for (let j = 0; j < newLyrics.length; j++) {
+                if (newLyrics[j].lineGroup === i) {
+                    lyricGroupIndicies.push(j);
+                }
+            }
+
+            const positioningLine = lyricGroupIndicies[Math.floor((lyricGroupIndicies.length-1)/2)];
+            newLyrics = newLyrics.map(lyric => {
+                if (lyric.lineGroup === i) return {...lyric, positioningLine: positioningLine};
+                else return lyric
+            })
+        }
+
+        ctx.restore();
+        return newLyrics;
+    }
+
+    breakUpLyric(lyric) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.font = this.lyricFontSize + "rem " + this.font;
+
+        const lyricsArr = [""];
+        const maxWidth = this.screenWidth - (2*this.lyricsScreenBufferSize);
+        let line = 0;
+
+        const words = lyric.split(" ");
+        const longWordIndicies = this.getIndicies(words, word => ctx.measureText(word).width > maxWidth);
+        if (longWordIndicies.length > 0) {
+            for (let i = 0; i < longWordIndicies.length; i++) {
+                const word = words[longWordIndicies[i]];
+                const splitIndex = Math.floor(word.length/2);
+                const wordFrag1 = word.substring(0,splitIndex) + "-";
+                const wordFrag2 = word.substring(splitIndex);
+                words[longWordIndicies[i]] = wordFrag2;
+                words.splice(longWordIndicies[i], 0, wordFrag1);
+            }
+        }
+
+        for (let i = 0; i < words.length; i++) {
+            if (lyricsArr[line].length === 0) {
+                lyricsArr[line] = words[i];
+            } else if (ctx.measureText(lyricsArr[line] + " " + words[i]).width <= maxWidth) {
+                lyricsArr[line] = lyricsArr[line] + " " + words[i];
+            } else {
+                line++;
+                lyricsArr[line] = words[i];  
+            }
+        }
+
+         
+
+        ctx.restore();
+        return lyricsArr;
+    }
+
+    getIndicies(array, callback) {
+        const indicies = [];
+        for (let i = 0; i < array.length; i++) {
+            if (callback(array[i])) indicies.push(i);
+        }
+        return indicies;
     }
 
     // calculateLyricOffset() {

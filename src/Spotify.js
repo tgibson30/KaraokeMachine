@@ -1,4 +1,5 @@
 const sql = require("./server");
+const { getSpotifyWebToken } = require("./SQL");
 
 async function fetchSpotifyMetadata(trackId, authorizationToken) {
     return new Promise(async (resolve) => {
@@ -25,6 +26,7 @@ async function fetchSpotifyMetadata(trackId, authorizationToken) {
 async function getRandomSpotifyTrackFromPlaylist(sessionToken, playlistId) {
     const authorizationToken = await getSpotifyWebToken(sessionToken);
 
+    console.log(`Fetching random track from playlist (playlistId: ${playlistId})`)
     const res = await fetch (`https://api.spotify.com/v1/playlists/${playlistId}`, {
         method: "GET",
         headers: {
@@ -37,7 +39,6 @@ async function getRandomSpotifyTrackFromPlaylist(sessionToken, playlistId) {
         return '';
     }
 
-    console.log("here");
     const playlistsData = await res.json();
     let URL = playlistsData.tracks.href;
     const trackIds = [];
@@ -93,18 +94,17 @@ async function getUserId(authorizationToken) {
     }
 }
 
-async function getSpotifyWebToken(sessionToken) {
-	const querystr = `SELECT GetSpotifyWebToken('${sessionToken}') AS SpotifyWebToken;`;
-	const [rows] = await global.sql.execute(querystr);
-	return rows[0].SpotifyWebToken;
-}
+// async function getSpotifyWebToken(sessionToken) {
+// 	const querystr = `SELECT GetSpotifyWebToken('${sessionToken}') AS SpotifyWebToken;`;
+// 	const [rows] = await global.sql.execute(querystr);
+// 	return rows[0].SpotifyWebToken;
+// }
 
 function getTrackIdFromMetadata(trackMetadata) {
     return trackMetadata.id;
 }
 
 function getArtistsFromMetadata(trackMetadata, delimiter) {
-    console.log(trackMetadata.artists)
     const delim = delimiter?delimiter:" "
 
     const artists = trackMetadata.artists.reduce((accumulator, curArtistObj) => {
