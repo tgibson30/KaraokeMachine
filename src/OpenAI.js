@@ -1,7 +1,7 @@
 const OpenAI = require("openai");
 const { fetchSpotifyMetadata } = require("./spotify");
 
-const model = 'gpt-4o-mini';
+const model = 'gpt-4';
 
 // TODO: GET YER API KEY OUT OF HERE!
 const client = new OpenAI({

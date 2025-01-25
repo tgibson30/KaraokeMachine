@@ -1,10 +1,12 @@
 const StageManager = require("./stagemanager");
-const { fetchKaraokeTrack } = require("./trackmanager");
-const { getSessionModuleParams, startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, setSpotifyWebToken, getSpotifyWebToken, setSessionMaster, getSessionCurrentModule, addTrack2KaraokeQueue, markTrackKaraokeReady, getKaraokeQueue, getCachedTrackPath, getCachedLyricsPath, markTrackFailed, getSocketConnectionId, getStageClientId, getAllSocketConnectionIdsForSession, getSessionBasePlaylist } = require("./SQL");
+const { fetchKaraokeTrack, karaokeizeTrack } = require("./trackmanager");
+const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, markTrackFailed, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists } = require("./SQL");
 const { fetchLyrics } = require("./lyricsmanager");
+const { broadcastToAllClients } = require("./socketUtils");
 
 async function handleInitializeConnectionRequest(req) {
 	let { clientId, sessionToken, clientType } = req;
+	let spotifyWebToken = "";
 
 	const isValidClientId = await checkClientId(clientId, clientType);
 
@@ -15,12 +17,10 @@ async function handleInitializeConnectionRequest(req) {
 			if (sessionToken === "") {
 				console.log("Unable to reassign display sessionToken. Starting a new session.");
 				sessionToken = await startNewSession();
+			} else {
+				spotifyWebToken = await getSpotifyWebToken(sessionToken);
 			}
 			console.log("Assigned sessionToken: " + sessionToken);
-			const currentScene = await getSessionCurrentModule(sessionToken);
-			const currentSceneParamsStr = await getSessionModuleParams(sessionToken);
-            const basePlaylistId = await getSessionBasePlaylist(sessionToken);
-			global.stageManager = new StageManager(sessionToken, {currentScene: currentScene, currentSceneParamsStr: currentSceneParamsStr, basePlaylistId: basePlaylistId});
 
 		} else if (clientType === "user") {
 			const isValidSessionToken = await checkSessionToken(sessionToken);
@@ -37,7 +37,8 @@ async function handleInitializeConnectionRequest(req) {
 		if (clientType === "display") {
 			sessionToken = await startNewSession();
 			console.log("New session token generated: " + sessionToken);
-			global.stageManager = new StageManager(sessionToken, {basePlaylistId: req.basePlaylistId});
+			const stageManager = new StageManager(sessionToken, {basePlaylistId: req.basePlaylistId})
+			global.stageManagers.push({sessionToken: sessionToken, stageManager: stageManager});
 		}
 
 		const isValidSessionToken = await checkSessionToken(sessionToken);
@@ -52,7 +53,7 @@ async function handleInitializeConnectionRequest(req) {
 		}
 	}
 
-	return { clientId, sessionToken };
+	return { clientId: clientId, sessionToken: sessionToken, spotifyWebToken: spotifyWebToken };
 }
 
 async function prepareServer(sessionToken) {
@@ -77,32 +78,27 @@ async function handleQueueKaraokeTrackRequest(req) {
 	.then( async () => {
 		fetchLyrics(trackId, req.sessionToken)
 		.then( async () => {
-			await markTrackKaraokeReady(trackId);
-			karaokeQueue = await getKaraokeQueue(req.sessionToken);
-            broadcastToAllClients(req.sessionToken,"KarokeQueueUpdate", karaokeQueue);
+			// if everything around the track has already been cached notify sessions otherwise we'll update the sessions via Express when we hear back from the audio processing server
+			if (await cachedKaraokeTrackExists(trackId)) {
+				karaokeQueue = await getKaraokeQueue(req.sessionToken);
+				broadcastToAllClients(req.sessionToken,"KarokeQueueUpdate", karaokeQueue);
+			}
 		})
 		.catch( async (error) => {
 			console.log(`Unable to fetch karaoke lyrics for track (trackId: ${trackId}) `, error);
-			await markTrackFailed(trackId);
-			karaokeQueue = await getKaraokeQueue(req.sessionToken);
-            broadcastToAllClients(req.sessionToken,"KarokeQueueUpdate", karaokeQueue);
+			await handleFailedStatus();
 		})
 	})
 	.catch( async (error) => {
 		console.log(`Unable to fetch karaoke track (trackId: ${trackId}) `, error);
+		await handleFailedStatus();
+	});
+
+	async function handleFailedStatus() {
 		await markTrackFailed(trackId);
 		karaokeQueue = await getKaraokeQueue(req.sessionToken);
         broadcastToAllClients(req.sessionToken,"KarokeQueueUpdate", karaokeQueue);
-	});
-}
-
-async function broadcastToAllClients(sessionToken, message, payload) {
-    const clientSocketIds = await getAllSocketConnectionIdsForSession(sessionToken);
-    console.log(clientSocketIds);
-
-    for (const client of clientSocketIds) {
-        global.io.to(client.socketConnectionId).emit(message, payload);
-    }
+	}
 }
 
 module.exports = { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest }

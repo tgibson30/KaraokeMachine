@@ -20,7 +20,7 @@ BEGIN
       );
 
       IF (BINARY SessionExists(_sessionToken) = BINARY 'false') THEN
-            SET _status = 'Lobbying';
+            SET _status = 'active';
             CALL AddSession(_sessionToken, _status);
          ELSE
             SET _sessionToken = '';
@@ -116,7 +116,7 @@ BEGIN
 END;
 
 DROP FUNCTION IF EXISTS IsValidClientId;
-CREATE FUNCTION IsValidClientId(_clientId varchar(20)) RETURNS varchar(5)
+CREATE FUNCTION IsValidClientId(_clientId varchar(20), _clientType varchar(20)) RETURNS varchar(5)
 DETERMINISTIC
 BEGIN
    IF EXISTS (SELECT * 
@@ -124,6 +124,7 @@ BEGIN
                INNER JOIN Sessions s
                   ON s.SessionKey = c.SessionKey
                WHERE ClientId = _clientId
+               AND ClientType = _clientType
                ) THEN
       RETURN 'true';
    ELSE
@@ -171,20 +172,33 @@ BEGIN
    RETURN _webToken;
 END;
 
-DROP PROCEDURE IF EXISTS AddTrack2TrackCache;
-CREATE PROCEDURE AddTrack2TrackCache(_trackId varchar(100), _filePath varchar(1000))
+DROP PROCEDURE IF EXISTS SetSpotifyRefreshToken;
+CREATE PROCEDURE SetSpotifyRefreshToken(_sessionToken varchar(4), _refreshToken varchar(500))
 DETERMINISTIC
 BEGIN
-   INSERT INTO TrackCache (TrackId, TrackFilePath, KaraokeReady)
-   VALUES (_trackId, _filePath, 0);
+   IF (BINARY SessionExists(_sessionToken) = BINARY 'true') THEN
+      UPDATE Sessions
+      SET SpotifyRefreshToken = _refreshToken
+      WHERE (SessionToken = _sessionToken);
+   END IF;
 END;
 
-DROP PROCEDURE IF EXISTS AddLyrics2TrackCache;
-CREATE PROCEDURE AddLyrics2TrackCache(_trackId varchar(100), _filePath varchar(1000))
+DROP FUNCTION IF EXISTS GetSpotifyRefreshToken;
+CREATE FUNCTION GetSpotifyRefreshToken(_sessionToken varchar(4)) RETURNS varchar(500)
 DETERMINISTIC
 BEGIN
-   INSERT INTO TrackCache (TrackId, LyricsFilePath, KaraokeReady)
-   VALUES (_trackId, _filePath, 0);
+   DECLARE _refreshToken varchar(500);
+   SELECT SpotifyRefreshToken INTO _refreshToken FROM Sessions WHERE SessionToken = _sessionToken;
+
+   RETURN _refreshToken;
+END;
+
+DROP PROCEDURE IF EXISTS AddTrack2TrackCache;
+CREATE PROCEDURE AddTrack2TrackCache(_trackId varchar(100))
+DETERMINISTIC
+BEGIN
+   INSERT INTO TrackCache (TrackId, AccompanimentReady, VocalsReady, LyricsReady)
+   VALUES (_trackId, 0, 0, 0);
 END;
 
 DROP PROCEDURE IF EXISTS AddKaraokeTrackRequest;
@@ -198,7 +212,7 @@ BEGIN
    SELECT ClientKey INTO _requestingClientKey FROM Clients WHERE ClientId = _clientId;
    SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
    
-   IF EXISTS (SELECT * FROM TrackCache WHERE TrackId = _trackId AND BINARY KaraokeReady = BINARY 'true ') THEN
+   IF (BINARY CachedKaraokeTrackExists(_trackId) = BINARY 'true') THEN
       SET _status = 'ready';
    ELSE
       SET _status = 'processing';
@@ -254,7 +268,7 @@ DROP FUNCTION IF EXISTS CachedLyricsExists;
 CREATE FUNCTION CachedLyricsExists(_trackId varchar(100)) RETURNS varchar(5)
 DETERMINISTIC
 BEGIN
-   IF EXISTS (SELECT * FROM TrackCache WHERE TrackId = _trackId AND LyricsFilePath IS NOT NULL AND LyricsFilePath <> 'undefined') THEN
+   IF EXISTS (SELECT * FROM TrackCache WHERE TrackId = _trackId AND LyricsReady = 1) THEN
       RETURN 'true';
    ELSE
       RETURN 'false';
@@ -265,7 +279,7 @@ DROP FUNCTION IF EXISTS CachedKaraokeTrackExists;
 CREATE FUNCTION CachedKaraokeTrackExists(_trackId varchar(100)) RETURNS varchar(5)
 DETERMINISTIC
 BEGIN
-   IF EXISTS (SELECT * FROM TrackCache WHERE TrackId = _trackId AND BINARY KaraokeReady = BINARY 'true') THEN
+   IF EXISTS (SELECT * FROM TrackCache WHERE TrackId = _trackId AND AccompanimentReady = 1 AND VocalsReady = 1 AND LyricsReady = 1) THEN
       RETURN 'true';
    ELSE
       RETURN 'false';
@@ -294,58 +308,90 @@ BEGIN
    END IF;
 END;
 
-DROP PROCEDURE IF EXISTS UpdateCachedTrackPath;
-CREATE PROCEDURE UpdateCachedTrackPath(_trackId varchar(100), _filePath varchar(1000))
+DROP PROCEDURE IF EXISTS MarkKaraokeTrackRequestsReady;
+CREATE PROCEDURE MarkKaraokeTrackRequestsReady(_trackId varchar(100))
 DETERMINISTIC
 BEGIN
-   DECLARE _trackKey int;
-   SELECT TrackKey INTO _trackKey FROM TrackCache WHERE TrackId = _trackId;
-   
-   UPDATE TrackCache
-   SET TrackFilePath = _filePath
-   WHERE TrackKey = _trackKey;
-END;
-
-DROP PROCEDURE IF EXISTS UpdateCachedLyricsPath;
-CREATE PROCEDURE UpdateCachedLyricsPath(_trackId varchar(100), _filePath varchar(1000))
-DETERMINISTIC
-BEGIN
-   DECLARE _trackKey int;
-   SELECT TrackKey INTO _trackKey FROM TrackCache WHERE TrackId = _trackId;
-   
-   UPDATE TrackCache
-   SET LyricsFilePath = _filePath
-   WHERE TrackKey = _trackKey;
-END;
-
-DROP PROCEDURE IF EXISTS MarkTrackKaraokeReady;
-CREATE PROCEDURE MarkTrackKaraokeReady(_trackId varchar(100))
-DETERMINISTIC
-BEGIN
-   DECLARE _trackKey int;
-   SELECT TrackKey INTO _trackKey FROM TrackCache WHERE TrackId = _trackId;
-   
-   UPDATE TrackCache
-   SET KaraokeReady = 'true'
-   WHERE TrackKey = _trackKey;
+   DROP TEMPORARY TABLE IF EXISTS _requestkeys;
+   CREATE TEMPORARY TABLE _requestkeys
+      SELECT RequestKey FROM KaraokeTrackRequests
+      WHERE Status <> 'played'
+      AND Status <> 'failed';
 
    UPDATE KaraokeTrackRequests
    SET Status = 'ready'
-   WHERE RequestedTrackId = _trackId
-   AND Status <> 'played';
+   WHERE RequestKey IN (SELECT RequestKey FROM _requestkeys);
+
+   DROP TEMPORARY TABLE _requestkeys;
+END;
+
+DROP PROCEDURE IF EXISTS MarkTrackAccompanimentReady;
+CREATE PROCEDURE MarkTrackAccompanimentReady(_trackId varchar(100))
+DETERMINISTIC
+BEGIN
+   DECLARE _trackKey int;
+   DECLARE _vocalsReady int;
+   DECLARE _lyricsReady int;
+   
+   SELECT TrackKey INTO _trackKey FROM TrackCache WHERE TrackId = _trackId;
+   SELECT VocalsReady INTO _vocalsReady FROM TrackCache WHERE TrackId = _trackId;
+   SELECT LyricsReady INTO _lyricsReady FROM TrackCache WHERE TrackId = _trackId;
+   
+   UPDATE TrackCache
+   SET AccompanimentReady = 1
+   WHERE TrackKey = _trackKey;
+
+   IF (_vocalsReady = 1 AND _lyricsReady = 1) THEN
+      CALL MarkKaraokeTrackRequestsReady(_trackId);
+   END IF;
+END;
+
+DROP PROCEDURE IF EXISTS MarkTrackVocalsReady;
+CREATE PROCEDURE MarkTrackVocalsReady(_trackId varchar(100))
+DETERMINISTIC
+BEGIN
+   DECLARE _trackKey int;
+   DECLARE _accompanimentReady int;
+   DECLARE _lyricsReady int;
+   
+   SELECT TrackKey INTO _trackKey FROM TrackCache WHERE TrackId = _trackId;
+   SELECT AccompanimentReady INTO _accompanimentReady FROM TrackCache WHERE TrackId = _trackId;
+   SELECT LyricsReady INTO _lyricsReady FROM TrackCache WHERE TrackId = _trackId;
+   
+   UPDATE TrackCache
+   SET VocalsReady = 1
+   WHERE TrackKey = _trackKey;
+
+   IF (_accompanimentReady = 1 AND _lyricsReady = 1) THEN
+      CALL MarkKaraokeTrackRequestsReady(_trackId);
+   END IF;
+END;
+
+DROP PROCEDURE IF EXISTS MarkTrackLyricsReady;
+CREATE PROCEDURE MarkTrackLyricsReady(_trackId varchar(100))
+DETERMINISTIC
+BEGIN
+   DECLARE _trackKey int;
+   DECLARE _accompanimentReady int;
+   DECLARE _vocalsReady int;
+   
+   SELECT TrackKey INTO _trackKey FROM TrackCache WHERE TrackId = _trackId;
+   SELECT AccompanimentReady INTO _accompanimentReady FROM TrackCache WHERE TrackId = _trackId;
+   SELECT VocalsReady INTO _vocalsReady FROM TrackCache WHERE TrackId = _trackId;
+
+   UPDATE TrackCache
+   SET LyricsReady = 1
+   WHERE TrackKey = _trackKey;
+
+   IF (_accompanimentReady = 1 AND _vocalsReady = 1) THEN
+      CALL MarkKaraokeTrackRequestsReady(_trackId);
+   END IF;
 END;
 
 DROP PROCEDURE IF EXISTS MarkTrackFailed;
 CREATE PROCEDURE MarkTrackFailed(_trackId varchar(100))
 DETERMINISTIC
 BEGIN
-   DECLARE _trackKey int;
-   SELECT TrackKey INTO _trackKey FROM TrackCache WHERE TrackId = _trackId;
-   
-   UPDATE TrackCache
-   SET KaraokeReady = 'false'
-   WHERE TrackKey = _trackKey;
-
    UPDATE KaraokeTrackRequests
    SET Status = 'failed'
    WHERE RequestedTrackId = _trackId
@@ -436,4 +482,29 @@ BEGIN
    UPDATE Sessions
    SET BasePlaylistId = _playlistId
    WHERE SessionKey = _sessionKey;
+END;
+
+DROP PROCEDURE IF EXISTS UpdateSessionStatus;
+CREATE PROCEDURE UpdateSessionStatus(_status varchar(20), _sessionToken varchar(4))
+DETERMINISTIC
+BEGIN
+   DECLARE _sessionKey int;
+   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+
+   UPDATE Sessions
+   SET Status = _status
+   WHERE SessionKey = _sessionKey;
+END;
+
+DROP FUNCTION IF EXISTS GetRequestingSessions;
+CREATE FUNCTION GetRequestingSessions(_trackId varchar(100)) RETURNS varchar(4)
+DETERMINISTIC
+BEGIN
+   DECLARE _clientId varchar(20);
+   DECLARE _sessionKey int;
+
+   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+   SELECT ClientId INTO _clientId FROM Clients WHERE SessionKey = _sessionKey AND ClientType = 'display';
+
+   RETURN _clientId;
 END;

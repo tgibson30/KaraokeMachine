@@ -1,8 +1,8 @@
-import { DEBUG_MODE, FONT, MAX_LYRICS_FONT_SIZE } from "../../shared/settings.js";
+import { DEBUG_MODE, FONT, LYRICS_FONT_SIZE } from "../../shared/settings.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { AudioFader } from "../utilites/AudioFader.js";
 import { getLyrics } from "../utilites/getLyrics.js";
-import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
+import { getArtistsFromMetadata, getTrackInfo } from "../utilites/SpotifyPlayer.js";
 
 export class Karaoke_Scene {
     constructor(params) {
@@ -30,24 +30,24 @@ export class Karaoke_Scene {
         this.audioFader = undefined;
         this.canCall_audioFader = true;
 
+        this.titleFontSize = 10;
+        this.artistsFontSize = 4;
+
         this.lyrics;
-        LYRICS_OFFSET = 500;
-        this.lyricFontSize = 7 //MAX_LYRICS_FONT_SIZE;
-        this.lyricsScreenBufferSize = 20;
+        this.lyricsTimingOffset = 500;
+        this.lyricFontSize = LYRICS_FONT_SIZE;
+        this.screenBufferSize = 20;
         this.activeLyricLine = -4;
         this.prevLyricLine = -4
         this.lyricsPhase = 0;
+        this.lyricsYPosOffset = 0;
+        this.prevLyricsYPosOffset = 0;
         this.lyrcisMaxWidth;
         this.updateLine = false;
         this.easeInOutFunc = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
-        this.ctx.save();
-        this.ctx.font = "10rem " + this.font;
-        const textMetrics = this.ctx.measureText("example text");
-        const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
-        this.targetOpeningScreenYPos = -this.screenHeight/2 - (2*textHeight);
+        this.targetOpeningScreenYPos = -this.screenHeight;
         this.openingScreenPhase = 0;
-        this.ctx.restore();
 
         this.trackStartDelay = 2000;
         this.playbackStarted = false;
@@ -60,7 +60,7 @@ export class Karaoke_Scene {
         }
 
         this.updateAudio(timedelta);
-        await this.setActiveLyricLine();
+        await this.setActiveLyric();
 
         if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1000;
         else if (this.fadein) {
@@ -99,10 +99,16 @@ export class Karaoke_Scene {
             this.trackInfo = {
                 id: this.trackId,
                 title: trackResp.name,
-                artist: trackResp.artists[0].name,
+                artists: getArtistsFromMetadata(trackResp, ", "),
                 albumArt: new Image(),
                 duration: trackResp.duration_ms
             };
+            this.trackInfo.titleLines = this.structureTitle(this.trackInfo.title);
+            if (DEBUG_MODE) console.log("Title restructured:", this.trackInfo.titleLines);
+
+            this.trackInfo.artistLines = this.breakUpLine(this.trackInfo.artists, this.artistsFontSize);
+            if (DEBUG_MODE) console.log("Artists restructured:", this.trackInfo.artistLines);
+
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
             if (!this.audioFader) this.audioFader = new AudioFader(this.sceneAudioType, this.trackId, {autoPlay: false});
         }
@@ -114,7 +120,7 @@ export class Karaoke_Scene {
             } else {
                 if (DEBUG_MODE) console.log("Lyrics fetched: ",this.lyrics)
                 //this.resizeLyrics();
-                this.lyrics = this.restructureLyrics(this.lyrics);
+                this.lyrics = this.structureLyrics(this.lyrics);
                 if (DEBUG_MODE) console.log("Lyics restructured:", this.lyrics);
             }
         }
@@ -154,13 +160,13 @@ export class Karaoke_Scene {
         ctx.fillRect(-this.screenWidth/2, -this.screenWidth/2, this.screenWidth, this.screenWidth)
         ctx.restore();
 
-        if (this.openingScreenPhase < 1) this.drawOpeningScreen(this.opacity, timedelta)
+        if (this.openingScreenPhase < 1) this.drawOpeningText(this.opacity, timedelta)
         this.drawLyrics(timedelta, alpha);
 
         ctx.restore();
     }
 
-    drawOpeningScreen(alpha, timedelta) {
+    drawOpeningText(alpha, timedelta) {
         const ctx = this.ctx;
         ctx.save();
 
@@ -172,17 +178,30 @@ export class Karaoke_Scene {
             u = 0;
         }
 
-        const ypos = u * this.targetOpeningScreenYPos;
-
         // title
-        ctx.font = "10rem " + this.font;
+        ctx.font = this.titleFontSize + "rem " + this.font;
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")";
-        ctx.fillText(this.trackInfo.title, -ctx.measureText(this.trackInfo.title).width/2, ypos);
-        
+        const titleTextMetrics = ctx.measureText("example text");
+        const titleTextHeight = titleTextMetrics.fontBoundingBoxAscent + titleTextMetrics.fontBoundingBoxDescent;
+        const titleSpacing = titleTextHeight;
+
+        for (let i = 0; i < this.trackInfo.titleLines.length; i++) {
+            const titleYpos = u * this.targetOpeningScreenYPos + (this.trackInfo.titleLines[i].positioningLine * titleSpacing);
+            ctx.fillText(this.trackInfo.titleLines[i].text, -ctx.measureText(this.trackInfo.titleLines[i].text).width/2, titleYpos);
+        }
+
         // artist
-        ctx.font = "4rem " + this.font;
-        ctx.fillText(this.trackInfo.artist, -ctx.measureText(this.trackInfo.artist).width/2, ypos+100);
-    
+        ctx.font = this.artistsFontSize + "rem " + this.font;
+        const offset = Math.ceil(this.trackInfo.titleLines.length/2) * titleSpacing - (titleSpacing/2);
+        const artistYpos = u * this.targetOpeningScreenYPos + offset;
+        const artistTextMetrics = ctx.measureText("example text");
+        const artistTextHeight = artistTextMetrics.fontBoundingBoxAscent + artistTextMetrics.fontBoundingBoxDescent;
+        const artistSpacing = artistTextHeight;
+        for (let i = 0; i < this.trackInfo.artistLines.length; i++) {
+            ctx.fillText(this.trackInfo.artistLines[i], -ctx.measureText(this.trackInfo.artistLines[i]).width/2, artistYpos + (artistSpacing * i));   
+        }
+        //ctx.fillText(this.trackInfo.artists, -ctx.measureText(this.trackInfo.artists).width/2, artistYpos);
+
         ctx.restore();
     }
 
@@ -194,86 +213,75 @@ export class Karaoke_Scene {
         const activeColor = "rgba(255, 255, 255, " + alpha + ")";
         const inactiveColor = "rgba(255, 255, 255, " + alpha*0.25 + ")";
 
-        const textMetrics = ctx.measureText("example text");
-        const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
-
         if (this.prevLyricLine !== this.activeLyricLine && !this.updateLine) {
             this.lyricsPhase = 0;
             this.updateLine = true;
         } else if (this.lyricsPhase >= 1) {
             this.prevLyricLine = this.activeLyricLine;
+            this.prevLyricsYPosOffset = this.lyricsYPosOffset;
             this.updateLine = false;
         }
         this.lyricsPhase = Math.min(this.lyricsPhase + timedelta/500, 1);
         const u = this.easeInOutFunc(this.lyricsPhase);
 
-        const spacing = 2*textHeight;
+        const yPosOffset = (1-u) * this.prevLyricsYPosOffset + u * this.lyricsYPosOffset;
+
         for (let i = 0; i < this.lyrics.length; i++) {
             const lyric = this.lyrics[i].lyric;
             const textWidth = ctx.measureText(lyric).width;
-            const ypos = ((1-u) * (i - this.prevLyricLine) * spacing) + (u * (i - this.activeLyricLine) * spacing);
-            ctx.fillStyle = (this.lyrics[i].positioningLine === this.activeLyricLine)?activeColor:inactiveColor;
-            ctx.fillText(lyric, -textWidth/2, ypos);
+            ctx.fillStyle = (this.lyrics[i].lineGroup === this.activeLyricLine)?activeColor:inactiveColor;
+            ctx.fillText(lyric?lyric:"♪", -textWidth/2, this.lyrics[i].ypos - yPosOffset);
         }
 
         ctx.restore();
     }
 
-    // updateLyricTimestamps(timedelta) {
-    //     for (let line = 0; line < this.lyrics.length; line++) {
-    //         this.lyrics[line].timestamp -= timedelta;
-    //         if (this.lyrics[line].timestamp <= 0 && line > this.activeLyricLine) {
-    //             this.activeLyricLine = line;
-    //         }
-    //     }
-    // }
-
-    async setActiveLyricLine() {
+    async setActiveLyric() {
         if (!this.playbackStarted) return;
-        const trackTime = await this.audioFader.getPlaybackTimeMillis() + LYRICS_OFFSET;
+        const trackTime = await this.audioFader.getPlaybackTimeMillis() + this.lyricsTimingOffset;
 
+        let lyricsActive = false;
+        let activeLineGroup = 0;
+        let firstActiveLineIndex = 0;
         for (let i = 0; i < this.lyrics.length; i++) {
             if (trackTime > this.lyrics[i].timestamp) {
-                this.activeLyricLine = this.lyrics[i].positioningLine;
+                lyricsActive = true;
+                this.activeLyricLine = this.lyrics[i].lineGroup;
+                if (this.lyrics[i].lineGroup > activeLineGroup) {
+                    firstActiveLineIndex = i;
+                    activeLineGroup = this.lyrics[i].lineGroup;
+                }
             }
         }
+
+        if (lyricsActive) this.lyricsYPosOffset = this.lyrics[firstActiveLineIndex].ypos;
     }
 
-    // in case there are any lines in the lyrics that out run off the screen, srink the overall size
-    // of lyics to fit
-    // resizeLyrics() {
-    //     const ctx = this.ctx;
-    //     ctx.save();
+    structureTitle(title) {
+        const titleArr  = this.breakUpLine(title, this.titleFontSize);
+        let indexOffset = Math.floor(titleArr.length/2) * -1;
 
-    //     ctx.font = this.lyricFontSize + "rem " + this.font;
-        
-    //     let maxLyricWidth = 0;
-    //     for (let line = 0; line < this.lyrics.length; line++) {
-    //         const curLineWidth = ctx.measureText(this.lyrics[line].lyric).width;
-    //         maxLyricWidth = Math.max(maxLyricWidth, curLineWidth);
-    //     }
+        const newTitle = [];
+        for (let i = 0; i < titleArr.length; i++) {
+            newTitle.push({positioningLine: indexOffset, text: titleArr[i]});
+            indexOffset++;
+        }
 
-    //     const maxAllowedWidth = this.screenWidth-50;
-    //     if (maxLyricWidth > this.screenWidth+20) {
-    //         const srinkRatio = maxAllowedWidth/maxLyricWidth;
-    //         this.lyricFontSize = parseFloat((this.lyricFontSize*srinkRatio).toFixed(1));
-    //     }
-        
-    //     this.ctx.restore();
-    // }
+        return newTitle;
+    }
 
-    restructureLyrics(oldLyrics) {
+    structureLyrics(oldLyrics) {
         const ctx = this.ctx;
         ctx.save();
         ctx.font = this.lyricFontSize + "rem " + this.font;
 
         let newLyrics = [];
-        const maxWidth = this.screenWidth - (2*this.lyricsScreenBufferSize);
+        const maxWidth = this.screenWidth - (2*this.screenBufferSize);
 
         for (let i = 0; i < oldLyrics.length; i++) {
             const lineWidth = ctx.measureText(oldLyrics[i].lyric).width;
             if (lineWidth > maxWidth) {
-                const brokenLyrics = this.breakUpLyric(oldLyrics[i].lyric);
+                const brokenLyrics = this.breakUpLine(oldLyrics[i].lyric, this.lyricFontSize);
                 for (let j = 0; j < brokenLyrics.length; j++) {
                     newLyrics.push({ lineGroup: i, timestamp: oldLyrics[i].timestamp, lyric: brokenLyrics[j] })
                 }
@@ -283,35 +291,31 @@ export class Karaoke_Scene {
             }
         }
 
-        for (let i = 0; i < oldLyrics.length; i++) {
-            const lyricGroupIndicies = [];
-            for (let j = 0; j < newLyrics.length; j++) {
-                if (newLyrics[j].lineGroup === i) {
-                    lyricGroupIndicies.push(j);
-                }
-            }
-
-            const positioningLine = lyricGroupIndicies[Math.floor((lyricGroupIndicies.length-1)/2)];
-            newLyrics = newLyrics.map(lyric => {
-                if (lyric.lineGroup === i) return {...lyric, positioningLine: positioningLine};
-                else return lyric
-            })
+        const textMetrics = ctx.measureText("example text");
+        const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
+        const spacing = 2*textHeight;
+        let ypos = this.screenWidth; // lyrics start just below the screen
+        newLyrics[0].ypos = ypos;
+        for (let i = 1; i < newLyrics.length; i++) {
+            const offset = (newLyrics[i].lineGroup === newLyrics[i-1].lineGroup)?spacing/2:spacing;
+            ypos += offset;
+            newLyrics[i].ypos = ypos;
         }
 
         ctx.restore();
         return newLyrics;
     }
 
-    breakUpLyric(lyric) {
+    breakUpLine(line, fontSize) {
         const ctx = this.ctx;
         ctx.save();
-        ctx.font = this.lyricFontSize + "rem " + this.font;
+        ctx.font = fontSize + "rem " + this.font;
 
-        const lyricsArr = [""];
-        const maxWidth = this.screenWidth - (2*this.lyricsScreenBufferSize);
-        let line = 0;
+        let lineIndex = 0;
+        const lineArr = [""];
+        const maxWidth = this.screenWidth - (2*this.screenBufferSize);
 
-        const words = lyric.split(" ");
+        const words = line.split(" ");
         const longWordIndicies = this.getIndicies(words, word => ctx.measureText(word).width > maxWidth);
         if (longWordIndicies.length > 0) {
             for (let i = 0; i < longWordIndicies.length; i++) {
@@ -325,20 +329,18 @@ export class Karaoke_Scene {
         }
 
         for (let i = 0; i < words.length; i++) {
-            if (lyricsArr[line].length === 0) {
-                lyricsArr[line] = words[i];
-            } else if (ctx.measureText(lyricsArr[line] + " " + words[i]).width <= maxWidth) {
-                lyricsArr[line] = lyricsArr[line] + " " + words[i];
+            if (lineArr[lineIndex].length === 0) {
+                lineArr[lineIndex] = words[i];
+            } else if (ctx.measureText(lineArr[lineIndex] + " " + words[i]).width <= maxWidth && words[i].charAt(0) !== "(") { // <-- makes it so paranthetical statments start on a new line
+                lineArr[lineIndex] = lineArr[lineIndex] + " " + words[i];
             } else {
-                line++;
-                lyricsArr[line] = words[i];  
+                lineIndex++;
+                lineArr[lineIndex] = words[i];  
             }
         }
 
-         
-
         ctx.restore();
-        return lyricsArr;
+        return lineArr;
     }
 
     getIndicies(array, callback) {
@@ -348,17 +350,6 @@ export class Karaoke_Scene {
         }
         return indicies;
     }
-
-    // calculateLyricOffset() {
-    //     const lastLineTimestamp = this.lyrics[this.lyrics.length-1].timestamp;
-    //     const trackDurationMillis = this.audioFader.targetAudioPlayer.duration * 1000;
-    //     const offset = (trackDurationMillis - lastLineTimestamp);
-    //     console.log("Track duration:", trackDurationMillis);
-    //     console.log("Calcuated offset:", offset);
-    //     for (let line = 0; line < this.lyrics.length; line++) {
-    //         //this.lyrics[line].timestamp -= offset; 
-    //     }
-    // }
 
     signalError(errMsg) {
         this.errFlag = true;

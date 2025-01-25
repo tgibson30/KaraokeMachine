@@ -155,10 +155,10 @@ if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a 
     // if we are landing on this page from the Spotify authentication page, check the code in the URL. Request and send the token to the server
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get("code") && !sessionVars.spotifyRequestToken) {
-        const webToken = await getSpotifyWebToken();
-        if (webToken) {
+        const tokens = await getSpotifyWebToken();
+        if (tokens?.access_token && tokens?.refresh_token) {
             if (DEBUG_MODE) console.log("Spotify web token successfully generated and sent to server");
-            server.sendRequest("SpotifyWebToken",webToken);
+            server.sendRequest("SpotifyWebTokens",tokens);
         } else {
             if (DEBUG_MODE) console.log("There was an issue generating the web token");
         }

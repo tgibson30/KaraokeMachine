@@ -1,3 +1,4 @@
+// TODO: move client ID to elsewhere
 const spotifyAppClientId = "42c6d9837d2e455d9da8a07f97ff3023";
 
 export async function authenticateSpotifyUser() {
@@ -9,11 +10,11 @@ export async function getSpotifyWebToken() {
     const code = params.get("code");
 
     if (code) {
-        const accessToken = await getAccessToken(spotifyAppClientId, code);
-        return accessToken;
+        const tokens = await getTokens(spotifyAppClientId, code);
+        return tokens;
     }
 
-    return ""
+    return "";
 }
 
 export async function redirectToAuthCodeFlow(clientId) {
@@ -52,7 +53,7 @@ async function generateCodeChallenge(codeVerifier) {
         .replace(/=+$/, '');
 }
 
-export async function getAccessToken(clientId, code) {
+export async function getTokens(clientId, code) {
     const verifier = localStorage.getItem("verifier");
 
     const params = new URLSearchParams();
@@ -68,6 +69,6 @@ export async function getAccessToken(clientId, code) {
         body: params
     });
 
-    const { access_token } = await result.json();
-    return access_token;
+    const tokens = await result.json();
+    return tokens;
 }

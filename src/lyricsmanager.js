@@ -1,15 +1,16 @@
 const { exec } = require('child_process');
-const { addLyrics2TrackCache, getSpotifyWebToken, cachedLyricsExists, getCachedLyricsPath } = require('./SQL');
-const { fetchSpotifyMetadata, getArtistsFromMetadata, getTrackNameFromMetadata, getTrackIdFromMetadata } = require('./spotify');
-const { findFile, moveFile } = require('./fileUtils');
+const { getSpotifyWebToken, cachedLyricsExists, markTrackLyricsReady } = require('./SQL');
+const { fetchSpotifyMetadata, getArtistsFromMetadata, getTrackNameFromMetadata, getTrackIdFromMetadata } = require('./Spotify.js');
+const { findFile, moveFile, deleteFile } = require('./fileUtils');
 const { sendOpenAIRequest } = require('./OpenAI');
+
+const rootFilePath = __dirname.replace("/src", "");
+const tracksStagingDirectory = rootFilePath + "/tracks/staging";
+const lyricsDirectory = rootFilePath + "/lyrics";
 
 async function fetchLyrics(trackId, sessionToken) {
     return new Promise(async (resolve, reject) => {
         let lyricsFilePath;
-        const rootFilePath = __dirname.replace("/src", "");
-        const tracksStagingDirectory = rootFilePath + "/tracks/staging";
-        const lyricsDirectory = rootFilePath + "/lyrics";
 
         if (await cachedLyricsExists(trackId)) {
             console.log(`INFO: Requested lyrics for track (trackId: ${trackId}) is already cached.`);
@@ -19,7 +20,7 @@ async function fetchLyrics(trackId, sessionToken) {
         } else if (await findFile(lyricsDirectory, `${trackId}.lrc`)) { // see if the file is already in the lyrics directory
             console.log("INFO: Lyrics file has already been downloaded. Updating cache log.");
             const lyricsFilePath = `${lyricsDirectory}/${trackId}.lrc`;
-            await addLyrics2TrackCache(trackId, lyricsFilePath);
+            await markTrackLyricsReady(trackId);
             resolve(lyricsFilePath);
             
         } else {
@@ -32,7 +33,7 @@ async function fetchLyrics(trackId, sessionToken) {
             const passingScore = 80;
             
             if (await findFile(tracksStagingDirectory, `${trackId}.lrc`)) { // check the staging directory in case spotdl was able to fetch lyrics along with the track file
-                console.log("INFO: Lyrics file has already been downloaded via track downloader. Moving to lyrics directory. Validating lyrics...");
+                console.log("INFO: Lyrics file has already been downloaded via track downloader. Validating lyrics...");
                 
                 try {
                     lyricsScore = await validateLyrics(trackMetadata, sourceFilePath);
@@ -41,14 +42,15 @@ async function fetchLyrics(trackId, sessionToken) {
                 }
             }
 
+            console.log("Valdiation score:", lyricsScore, "Result:", (lyricsScore >= passingScore)?"PASS":"FAIL");
             if (lyricsScore >= passingScore) {
-                console.log("Valdiation score:", lyricsScore, "Result:", (lyricsScore >= passingScore)?"PASS":"FAIL");
                 await moveFile(sourceFilePath, targetFilePath);
-                await addLyrics2TrackCache(trackId, targetFilePath);
+                await markTrackLyricsReady(trackId);
                 resolve(targetFilePath);
             
             } else { // try to fetch lyrics with syncedlyrics if lyrics from spotdl wasn't found or don't match
-                //TODO: delete the mismatch .lrc from the staging folder
+                deleteFile(sourceFilePath);
+
                 console.log("Performing failover lyrics fetch...");
                 downloadLyrics(trackMetadata)
                 .then( async (lyricsFilePath) => {
@@ -61,9 +63,10 @@ async function fetchLyrics(trackId, sessionToken) {
 
                     console.log("Valdiation score:", lyricsScore, "Result:", (lyricsScore >= passingScore)?"PASS":"FAIL");
                     if (lyricsScore >= passingScore) {
-                        await addLyrics2TrackCache(trackId, lyricsFilePath);
+                        await markTrackLyricsReady(trackId);
                         resolve(lyricsFilePath);
                     } else {
+                        deleteFile(lyricsFilePath);
                         reject(`ERROR: Unable find matching lyrics for track (trackId:${trackId})`);
                     }
                 
@@ -139,6 +142,8 @@ async function generateLyricsValidationPrompt(trackName, artist, lyrics) {
     
     Calculate an accuracy score ranging from 0 to 100 where 0 means the provided lyrics are completely different from the official lyrics, and 100 means the provided lyrics are a perfect match.
 
+    Missing lyrics should count against the overall score.
+
     **Return only a JSON object** with the following one property:
 
     - "score": an integer ranging from 0 to 100 indicating how closely the provided lyrics match the offical lyrics.
@@ -169,5 +174,9 @@ async function generateLyricsValidationPrompt(trackName, artist, lyrics) {
     // `
 }
 
-module.exports = { fetchLyrics }
+async function getCachedLyricsPath(trackId) {
+    return `${lyricsDirectory}/${trackId}.lrc`
+}
+
+module.exports = { fetchLyrics, getCachedLyricsPath }
 

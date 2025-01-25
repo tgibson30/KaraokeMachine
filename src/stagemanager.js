@@ -1,5 +1,6 @@
-const { getRandomSpotifyTrackFromPlaylist } = require("./spotify");
-const { saveSessionCurrentModule, saveSessionModuleParams, getCachedTrackPath, getCachedLyricsPath, getNextKaraokeTrack, getKaraokeQueue, markKaraokeTrackRequestPlaying, markKaraokeTrackRequestPlayed, getAllSocketConnectionIdsForSession, saveSessionBasePlaylist } = require("./SQL");
+const { broadcastToAllClients } = require("./socketUtils.js");
+const { getRandomSpotifyTrackFromPlaylist } = require("./Spotify.js");
+const { saveSessionCurrentModule, saveSessionModuleParams, getNextKaraokeTrack, getKaraokeQueue, markKaraokeTrackRequestPlaying, markKaraokeTrackRequestPlayed, saveSessionBasePlaylist } = require("./SQL");
 
 class StageManager {
     constructor(sessionToken, params){
@@ -53,7 +54,7 @@ class StageManager {
 
                 await markKaraokeTrackRequestPlaying(trackRequest.trackId, this.sessionToken, trackRequest.clientId);
                 const karaokeQueue = await getKaraokeQueue(this.sessionToken);
-                this.broadcastToAllClients(this.sessionToken, "KarokeQueueUpdate", karaokeQueue);
+                broadcastToAllClients(this.sessionToken, "KarokeQueueUpdate", karaokeQueue);
 
                 break;
 
@@ -96,14 +97,13 @@ class StageManager {
     }
 
     async getNextScene() {
-        // 
         if (this.currentScene === "karaoke") {
             const trackId = this.currentSceneParams.trackId;
             const clientId = this.currentSceneParams.clientId;
 
             await markKaraokeTrackRequestPlayed(trackId, this.sessionToken, clientId);
             const karaokeQueue = await getKaraokeQueue(this.sessionToken);
-            this.broadcastToAllClients(this.sessionToken, "KarokeQueueUpdate", karaokeQueue);
+            broadcastToAllClients(this.sessionToken, "KarokeQueueUpdate", karaokeQueue);
         }
 
         // these scenes should only run once
@@ -117,7 +117,7 @@ class StageManager {
 
             if (this.currentScene === "karaoke") {
                 const track = await getNextKaraokeTrack(this.sessionToken);
-                if (track?.status !== 'ready') this.currentScene = "discover_new_music";
+                if (track?.status !== "ready") this.currentScene = "discover_new_music";
             }
         }
 
@@ -139,13 +139,9 @@ class StageManager {
         if (sceneName === "startup") initialize();
     }
 
-    async broadcastToAllClients(sessionToken, message, payload) {
-        const clientSocketIds = await getAllSocketConnectionIdsForSession(sessionToken);
-        console.log(clientSocketIds);
-    
-        for (const client of clientSocketIds) {
-            global.io.to(client.socketConnectionId).emit(message, payload);
-        }
+    signalError() {
+        this.currentScene = "error";
+        return this.sceneSelector();
     }
 }
 

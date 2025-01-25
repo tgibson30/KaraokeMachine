@@ -2,7 +2,13 @@ const express = require("express");
 const app = express();
 const path = require("path");
 const fs = require('fs');
-const { getCachedTrackPath, checkSessionToken, checkClientId, getCachedLyricsPath } = require("./SQL");
+const { checkSessionToken, checkClientId, markTrackVocalsReady, cachedKaraokeTrackExists, markTrackAccompanimentReady, getRequestingSessions, getKaraokeQueue, markTrackFailed } = require("./SQL");
+const { getCachedTrackPath, getStagingTrackPath } = require("./trackmanager");
+const { getCachedLyricsPath } = require("./lyricsmanager");
+const { deleteFile } = require("./fileUtils");
+const { broadcastToAllClients } = require("./socketUtils");
+
+const rootFilePath = __dirname.replace("/src", "");
 
 function setupExpress() {
 	app.use(express.static(path.join(__dirname, "public")))
@@ -43,6 +49,89 @@ function setupExpress() {
 		}
 	});
 
+	app.use("/KaraokeMachine/internal/processedTrack/accompaniment/:filename", async (req, res) => {
+		const trackId = req.params.trackId;
+		const filename = trackId+".mp3";
+		
+		const target = rootFilePath + "/tracks/outgoing/accompaniment/" + filename;
+		const ws = fs.createWriteStream(target);
+
+		req.pipe(ws);
+
+		ws.on('drain', () => {
+			req.resume();
+		});
+
+		ws.on('error', (err) => {
+			cleanup();
+		});
+
+		req.on('end', async () => {
+			ws.close();
+			res.status(200).send(JSON.stringify("File downloaded successfully"));
+			console.log(`Accompaniment file downloaded for trackId '${trackId}'`);
+
+			await markTrackAccompanimentReady(trackId);
+			if (await cachedKaraokeTrackExists(trackId)) {
+				handleTrackReady(trackId);
+			}
+		});
+
+		req.on('error', () => {
+			cleanup();
+		});
+
+		function cleanup() {
+			ws.close();
+			res.status(500).send(JSON.stringify("Error to downloading file"));
+			console.error(`Error downloading accompaniment file for trackId '${trackId}'`, err);
+		}
+	});
+
+	app.use("/KaraokeMachine/internal/processedTrack/vocals/:trackId", async (req, res) => {
+		const trackId = req.params.trackId;
+		const filename = trackId+".mp3";
+		
+		const target = rootFilePath + "/tracks/outgoing/vocals/" + filename;
+		const ws = fs.createWriteStream(target);
+
+		req.pipe(ws);
+
+		ws.on('drain', () => {
+			req.resume();
+		});
+
+		ws.on('error', (err) => {
+			cleanup();
+		});
+
+		req.on('end', async () => {
+			ws.close();
+			res.status(200).send(JSON.stringify("File downloaded successfully"));
+			console.log(`Vocals file downloaded for trackId '${trackId}'`);
+			
+			await markTrackVocalsReady(trackId);
+			if (await cachedKaraokeTrackExists(trackId)) {
+				handleTrackReady(trackId);
+			}
+		});
+
+		req.on('error', () => {
+			cleanup();
+		});
+
+		function cleanup() {
+			ws.close();
+			res.status(500).send(JSON.stringify("Error to downloading file"));
+			console.error(`Error downloading vocals file for trackId '${trackId}'`, err);
+		}
+	});
+
+	app.use("/KaraokeMachine/internal/processedTrack/error/:trackId", async (req, res) => {
+		const trackId = req.params.trackId;
+		await handleTrackFailed(trackId);
+	});
+
 	app.use("/karaokemachine", (req, res) => {
 		res.sendFile(path.join(__dirname, "/public/user/index.html"));
 	});
@@ -51,5 +140,36 @@ function setupExpress() {
 		res.sendFile(path.join(__dirname, "/public/shared/favicon.ico"));
 	});
 }
+
+async function handleTrackReady(trackId) {
+	console.log(`Recieved processed track (trackId: ${trackId}) from audio processing server. Signaling ready track status.`)
+
+	await signalSessions(trackId);
+	await cleanupTrackStaging(trackId);
+}
+
+async function handleTrackFailed(trackId) {
+	console.log(`Audio processing server ran into an error processing trackId '${trackId}'. Signaling failed track status.`);
+
+	await markTrackFailed(trackId);
+	await signalSessions(trackId);
+	await cleanupTrackStaging(trackId);
+}
+
+async function signalSessions(trackId) {
+	const sessions = await getRequestingSessions(trackId);
+
+	for (sessionToken of sessions) {
+		const karaokeQueue = await getKaraokeQueue(sessionToken);
+		broadcastToAllClients(sessionToken,"KarokeQueueUpdate", karaokeQueue);
+	}
+}
+
+async function cleanupTrackStaging(trackId) {
+	// clean-up the mp3 file from the staging direcotry
+	const filepath = await getStagingTrackPath(trackId);
+	deleteFile(filepath);
+}
+
 
 module.exports = { setupExpress, app }

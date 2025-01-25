@@ -1,0 +1,9 @@
+{
+    "name": "km_audioprocessor",
+    "version": "1.0.0",
+    "author": "Travis Gibson",
+    "dependencies": {
+        "dockerode": "^4.0.4",
+        "express": "^4.21.0"
+    }
+}

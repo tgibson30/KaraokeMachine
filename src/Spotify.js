@@ -1,5 +1,9 @@
-const sql = require("./server");
-const { getSpotifyWebToken } = require("./SQL");
+const http = require('http');
+const { getSpotifyWebToken, getSpotifyRefreshToken, setSpotifyWebToken, setSpotifyRefreshToken, getSocketConnectionId, getStageClientId } = require("./SQL");
+
+// TODO: move client ID to elsewhere
+const spotifyAppClientId = "42c6d9837d2e455d9da8a07f97ff3023";
+const spotifyAppClientSecret = "bb3c9548d6af4c0fbfe049f8077c03c3";
 
 async function fetchSpotifyMetadata(trackId, authorizationToken) {
     return new Promise(async (resolve) => {
@@ -94,12 +98,6 @@ async function getUserId(authorizationToken) {
     }
 }
 
-// async function getSpotifyWebToken(sessionToken) {
-// 	const querystr = `SELECT GetSpotifyWebToken('${sessionToken}') AS SpotifyWebToken;`;
-// 	const [rows] = await global.sql.execute(querystr);
-// 	return rows[0].SpotifyWebToken;
-// }
-
 function getTrackIdFromMetadata(trackMetadata) {
     return trackMetadata.id;
 }
@@ -118,4 +116,50 @@ function getTrackNameFromMetadata(trackMetadata) {
     return trackMetadata.name;
 }
 
-module.exports = { fetchSpotifyMetadata, getRandomSpotifyTrackFromPlaylist, getArtistsFromMetadata, getTrackNameFromMetadata, getTrackIdFromMetadata };
+async function refreshAuthorizationToken(sessionToken) {
+    return new Promise(async (resolve, reject) => {
+        console.log(`Refreshing authorization token for session ${sessionToken}...`);
+        const refresh_token = await getSpotifyRefreshToken(sessionToken);
+
+        const res = await fetch (`https://accounts.spotify.com/api/token`, {
+            method: "POST",
+            headers: {
+                'content-type': 'application/x-www-form-urlencoded',
+                'Authorization': 'Basic ' + (new Buffer.from(spotifyAppClientId + ':' + spotifyAppClientSecret).toString('base64'))
+            },
+            body: new URLSearchParams({
+                grant_type: 'refresh_token',
+                refresh_token: refresh_token,
+                client_id: spotifyAppClientId
+            })
+        });
+
+        if (res.status === 200) {
+            const body = await res.json();
+            const access_token = body.access_token;
+            const new_refresh_token = body.refresh_token?body.refresh_token:refresh_token;
+
+            await setSpotifyWebToken(sessionToken, access_token);
+            await setSpotifyRefreshToken(sessionToken, new_refresh_token);
+            console.log(`Token refresh for session ${sessionToken} successful!`);
+
+            const stageSocketId = await getSocketConnectionId(await getStageClientId(sessionToken));
+            global.io.to(stageSocketId).emit("SpotifyWebTokenRefresh", {
+                spotifyWebToken: access_token
+            });
+
+            resolve(body.expires_in);
+        } else {
+            reject(`Token refresh for session ${sessionToken} failed`);
+        }
+    })
+}
+
+module.exports = {
+    fetchSpotifyMetadata,
+    getRandomSpotifyTrackFromPlaylist,
+    getArtistsFromMetadata,
+    getTrackNameFromMetadata,
+    getTrackIdFromMetadata,
+    refreshAuthorizationToken
+};

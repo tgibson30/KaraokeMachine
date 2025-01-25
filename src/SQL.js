@@ -32,8 +32,8 @@ async function assignClientId(clientType, sessionToken) {
 	return rows[0].ClientId;
 }
 
-async function checkClientId(clientId) {
-	const querystr = "SELECT IsValidClientId('" + clientId + "') AS IsValid;";
+async function checkClientId(clientId, clientType) {
+	const querystr = `SELECT IsValidClientId('${clientId}','${clientType}') AS IsValid;`;
 	const [rows] = await sql.execute(querystr);
 	if (rows[0].IsValid === "true") return true;
 	else return false;
@@ -56,6 +56,17 @@ async function getSpotifyWebToken(sessionToken) {
 	return rows[0].SpotifyWebToken;
 }
 
+async function setSpotifyRefreshToken(sessionToken, webToken) {
+	const querystr = `CALL SetSpotifyRefreshToken('${sessionToken}','${webToken}');`;
+	await sql.execute(querystr);
+}
+
+async function getSpotifyRefreshToken(sessionToken) {
+	const querystr = `SELECT GetSpotifyRefreshToken('${sessionToken}') AS SpotifyRefreshToken;`;
+	const [rows] = await sql.execute(querystr);
+	return rows[0].SpotifyRefreshToken;
+}
+
 async function getCachedTrackInfoFromId(trackId) {
 	const querystr = `SELECT * FROM TrackCache WHERE TrackId = '${trackId}';`;
 	const [rows] = await sql.execute(querystr);
@@ -67,36 +78,30 @@ async function getCachedTrackInfoFromId(trackId) {
 	return track;
 }
 
-async function addTrack2TrackCache(trackId, filePath) {
+async function addTrack2TrackCache(trackId) {
 	if (! await cachedTrackExists(trackId)) {
-		const querystr = `CALL AddTrack2TrackCache('${trackId}','${filePath}');`;
+		const querystr = `CALL AddTrack2TrackCache('${trackId}');`;
 		await sql.execute(querystr);
-	} else {
-		await updateCachedTrackPath(trackId, filePath);
 	}
 }
 
-async function addLyrics2TrackCache(trackId, filePath) {
-	if (! await cachedTrackExists(trackId)) {
-		const querystr = `CALL AddLyrics2TrackCache('${trackId}','${filePath}');`;
-		await sql.execute(querystr);
-	} else {
-		await updateCachedLyricsPath(trackId, filePath);
-	}
+async function markTrackLyricsReady(trackId) {
+	const querystr = `CALL MarkTrackLyricsReady('${trackId}');`;
+	await sql.execute(querystr);
 }
 
-async function updateCachedTrackPath(trackId, filePath) {
-	const querystr = `CALL UpdateCachedTrackPath('${trackId}','${filePath}');`;
+async function markTrackVocalsReady(trackId) {
+    const querystr = `CALL MarkTrackVocalsReady('${trackId}');`;
     await sql.execute(querystr);
 }
 
-async function updateCachedLyricsPath(trackId, filePath) {
-	const querystr = `CALL UpdateCachedLyricsPath('${trackId}','${filePath}');`;
+async function markTrackAccompanimentReady(trackId) {
+    const querystr = `CALL MarkTrackAccompanimentReady('${trackId}');`;
     await sql.execute(querystr);
 }
 
-async function markTrackKaraokeReady(trackId) {
-    const querystr = `CALL MarkTrackKaraokeReady('${trackId}');`;
+async function markTrackLyricsReady(trackId) {
+    const querystr = `CALL markTrackLyricsReady('${trackId}');`;
     await sql.execute(querystr);
 }
 
@@ -104,19 +109,6 @@ async function markTrackFailed(trackId) {
     const querystr = `CALL MarkTrackFailed('${trackId}');`;
     await sql.execute(querystr);
 }
-
-// async function setCachedTrackInfo(trackId,params) {
-// 	if (! await cachedTrackExists(trackId)) {
-// 		const querystr = `CALL AddTrack2Cache('${trackId}');`;
-// 		await sql.execute(querystr);
-// 	}
-
-// 	for (const param in params) {
-// 		const column = String(param).charAt(0).toUpperCase() + String(param).slice(1).toLowerCase();
-// 		const querystr = `UPDATE TrackCache SET ${column} = '${params[param]}' WHERE TrackId = '${trackId}'`;
-// 		await sql.execute(querystr);
-//     }
-// }
 
 async function cachedKaraokeTrackExists(trackId) {
 	const querystr = `SELECT CachedKaraokeTrackExists('${trackId}') AS TrackExists;`;
@@ -139,18 +131,6 @@ async function cachedLyricsExists(trackId) {
 	else return false;
 }
 
-async function getCachedTrackPath(trackId) {
-	const querystr = `SELECT TrackFilePath FROM TrackCache WHERE TrackId = '${trackId}';`;
-	const [rows] = await sql.execute(querystr);
-	return rows[0]["TrackFilePath"];
-}
-
-async function getCachedLyricsPath(trackId) {
-	const querystr = `SELECT LyricsFilePath FROM TrackCache WHERE TrackId = '${trackId}';`;
-	const [rows] = await sql.execute(querystr);
-	return rows[0]["LyricsFilePath"];
-}
-
 async function setSessionMaster(sessionToken, clientId) {
 	const querystr = `CALL SetSessionMaster('${sessionToken}', '${clientId}')`;
 	await sql.execute(querystr);
@@ -161,18 +141,6 @@ async function getSessionCurrentModule(sessionToken) {
 	const [rows] = await sql.execute(querystr);
 	return rows[0]["CurrentModule"];
 }
-
-// async function getSessionNextModule(sessionToken) {
-// 	const querystr = `SELECT NextModule FROM Sessions WHERE SessionToken = '${sessionToken}';`;
-// 	const [rows] = await sql.execute(querystr);
-// 	return rows[0]["NextModule"];
-// }
-
-// async function getLobbyTrackId(sessionToken) {
-// 	const querystr = `SELECT GetLobbyTrack('${sessionToken}') AS LobbyTrackId;`;
-// 	const [rows] = await sql.execute(querystr);
-// 	return rows[0].LobbyTrackId;
-// }
 
 async function getCachedTrackItem(trackId, item) {
 	const querystr = `SELECT ${item} FROM TrackCache WHERE TrackId = '${trackId}';`;
@@ -274,23 +242,42 @@ async function getSessionBasePlaylist(sessionToken) {
 	return rows[0]["basePlaylistId"];
 }
 
+async function getActiveSessions() {
+	querystr = `SELECT SessionToken AS sessionToken FROM Sessions WHERE Status = 'active';`;
+	const [rows] = await sql.execute(querystr);
+	return rows;
+}
+
+async function updateSessionStatus(sessionToken, status) {
+	querystr = `CALL UpdateSessionStatus('${sessionToken}','${status}');`;
+	await sql.execute(querystr);
+}
+
+async function getRequestingSessions(trackId) {
+	querystr = `SELECT s.SessionToken AS sessionToken FROM KaraokeTrackRequests r INNER JOIN Sessions s ON s.SessionKey = r.SessionKey WHERE r.RequestedTrackId = '${trackId}';`;
+	const [rows] = await sql.execute(querystr);
+
+	const sessionTokens = rows.map(row => row.sessionToken);
+	return sessionTokens;
+}
+
 module.exports = {
 	addTrack2TrackCache,
-	addLyrics2TrackCache,
 	addTrack2KaraokeQueue,
 	cachedKaraokeTrackExists,
-	getCachedTrackPath,
-	getCachedLyricsPath,
-	markTrackKaraokeReady,
+	markTrackAccompanimentReady,
+	markTrackVocalsReady,
+	markTrackLyricsReady,
 	markTrackFailed,
-	updateCachedTrackPath,
     startNewSession,
     checkSessionToken,
     assignClientId,
     checkClientId,
     retrieveSessionToken,
     setSpotifyWebToken,
+	setSpotifyRefreshToken,
     getSpotifyWebToken,
+	getSpotifyRefreshToken,
     getCachedTrackInfoFromId,
     cachedTrackExists,
 	cachedLyricsExists,
@@ -310,5 +297,8 @@ module.exports = {
 	getStageClientId,
 	getAllSocketConnectionIdsForSession,
 	getSessionBasePlaylist,
-	saveSessionBasePlaylist
+	saveSessionBasePlaylist,
+	getActiveSessions,
+	updateSessionStatus,
+	getRequestingSessions
 };

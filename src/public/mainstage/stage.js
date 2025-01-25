@@ -143,15 +143,15 @@ function initializeSession() {
     if (sessionVars.AUDIO_NOW_PLAYING) {
         AUDIO_NOW_PLAYING = JSON.parse(sessionVars.AUDIO_NOW_PLAYING);
     }
-    if (sessionVars.SPOTIFY_WEB_TOKEN) {
-        SPOTIFY_WEB_TOKEN = sessionVars.SPOTIFY_WEB_TOKEN;
+    // if (sessionVars.SPOTIFY_WEB_TOKEN) {
+    //     SPOTIFY_WEB_TOKEN = sessionVars.SPOTIFY_WEB_TOKEN;
        
-        if (WEB_PLAYBACK_SDK_READY) {
-            SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
-        } else {
-            window.onSpotifyWebPlaybackSDKReady = () => {
-                SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
-            }
-        }
-    }
+    //     if (WEB_PLAYBACK_SDK_READY) {
+    //         SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+    //     } else {
+    //         window.onSpotifyWebPlaybackSDKReady = () => {
+    //             SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+    //         }
+    //     }
+    // }
 }

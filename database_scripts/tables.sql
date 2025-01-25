@@ -9,6 +9,7 @@ CREATE TABLE Sessions (
     NextModule varchar(50),
     CurrentModuleParams BLOB,
     SpotifyWebToken varchar(500),
+    SpotifyRefreshToken varchar(500),
     MasterClientId varchar(20),
     BasePlaylistId varchar(100)
 );
@@ -29,9 +30,9 @@ DROP TABLE IF EXISTS TrackCache;
 CREATE TABLE TrackCache (
     TrackKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
     TrackId varchar(100) NOT NULL,
-    TrackFilePath varchar(1000),
-    LyricsFilePath varchar(1000),
-    KaraokeReady varchar(5)
+    AccompanimentReady int NOT NULL,
+    VocalsReady int NOT NULL,
+    LyricsReady int NOT NULL
 );
 
 DROP TABLE IF EXISTS KaraokeTrackRequests;

@@ -4,3 +4,4 @@ node_modules
 *.mp3
 locallost.session.sql
 *.lrc
+package-lock.json

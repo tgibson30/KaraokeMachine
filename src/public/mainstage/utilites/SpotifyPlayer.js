@@ -162,3 +162,13 @@ export async function getTrackInfo(trackId) {
     }
     return undefined;
 }
+
+export function getArtistsFromMetadata(trackMetadata, delimiter) {
+    const delim = delimiter?delimiter:" "
+
+    const artists = trackMetadata.artists.reduce((accumulator, curArtistObj) => {
+        if (!accumulator) return curArtistObj.name;
+        else return accumulator + delim + curArtistObj.name;
+    }, "");
+    return artists;
+}

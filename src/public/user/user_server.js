@@ -96,6 +96,15 @@ export class UserServer {
             }
         });
 
+        this.socket.on("ClientCredentials", (callback) => {
+            const res = {
+                clientId: CLIENTID,
+                clientType: "user",
+                sessionToken: SESSIONTOKEN
+            }
+            callback(res);
+        });
+
         this.socket.on('ModuleResponse', function (res) {
             if (DEBUG_MODE) console.log("Module response received!", res);
             CURRENTMODULE = res.module;
@@ -121,7 +130,7 @@ export class UserServer {
         }
         this.socket.emit(requestType, req);
         if (DEBUG_MODE) {
-            if (requestType === "SpotifyWebToken") console.log("Request sent:", requestType, "[Private]");
+            if (requestType === "SpotifyWebTokens") console.log("Request sent:", requestType, "[Private]");
             else console.log("Request sent:", requestType, req);
         }
     }

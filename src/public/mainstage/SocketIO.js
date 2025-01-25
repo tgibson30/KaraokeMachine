@@ -8,17 +8,38 @@ export function setupSocketEvents(socket) {
         if (DEBUG_MODE) console.log("Initialize response received!", res);
         CLIENTID = res.clientId;
         SESSIONTOKEN = res.sessionToken;
+        SPOTIFY_WEB_TOKEN = res.spotifyWebToken?res.spotifyWebToken:"";
         saveSessionVariables({clientId:res.clientId, sessionToken:res.sessionToken});
         REQUESTSTATUS = "resolved";
         INITIALIZED = true;
         
         if (CLIENTID && SESSIONTOKEN) {
             if (DEBUG_MODE) console.log("Session initialized successfully!");
+
+            if (SPOTIFY_WEB_TOKEN) {
+                if (WEB_PLAYBACK_SDK_READY) {
+                    SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+                } else {
+                    window.onSpotifyWebPlaybackSDKReady = () => {
+                        SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+                    }
+                }
+            }
+
         } else {
             ERRFLAG = true;
             ERRMSG = "Unable to initiate session with the server.";
             if (DEBUG_MODE) console.log(ERRMSG);
         }
+    });
+
+    socket.on("ClientCredentials", (callback) => {
+        const res = {
+            clientId: CLIENTID,
+            clientType: "display",
+            sessionToken: SESSIONTOKEN
+        }
+        callback(res);
     });
 
     socket.on('SceneResponse', res => {
@@ -56,11 +77,11 @@ export function setupSocketEvents(socket) {
     });
 
     socket.on("ServerReady", res => {
-        if (DEBUG_MODE) console.log("ServerReady response received!");
-        if (DEBUG_MODE) console.log(res);
+        if (DEBUG_MODE) console.log("ServerReady response received!", res);
 
         SERVER_READY = true;
         SPOTIFY_WEB_TOKEN = res.spotifyWebToken;
+        console.log("---->")
 
         if (WEB_PLAYBACK_SDK_READY) {
             SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
@@ -68,7 +89,7 @@ export function setupSocketEvents(socket) {
 
         saveSessionVariables({
             SERVER_READY: SERVER_READY,
-            SPOTIFY_WEB_TOKEN: res.spotifyWebToken
+            //SPOTIFY_WEB_TOKEN: res.spotifyWebToken
         });
     });
 
@@ -88,5 +109,13 @@ export function setupSocketEvents(socket) {
     socket.on("Stage: DecreaseLyricOffset", async (res) => {
         LYRICS_OFFSET -= res.value;
         if (DEBUG_MODE) console.log("Decreasing lyrics offset. New value:", LYRICS_OFFSET);
+    })
+
+    socket.on("SpotifyWebTokenRefresh", async (res) => {
+        if (DEBUG_MODE) console.log("Spotify authentication refreshed!");
+        SPOTIFY_WEB_TOKEN = res.spotifyWebToken;
+        saveSessionVariables({
+            SPOTIFY_WEB_TOKEN: res.spotifyWebToken
+        });
     })
 }

@@ -1,0 +1,15 @@
+services:
+  km_processor:
+    build: .
+    ports:
+      - '8080:8080'
+    expose:
+      - '8080'
+    volumes:
+      - ./app/input:/app/input
+      - ./app/output:/app/output
+      - /var/run/docker.sock:/var/run/docker.sock
+    develop:
+      watch:
+        - action: rebuild
+          path: ./app/src/server.js

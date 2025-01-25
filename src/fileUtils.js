@@ -28,4 +28,16 @@ async function moveFile(sourceFilePath, targetFilePath) {
     });
 }
 
-module.exports = { findFile, moveFile }
+async function deleteFile(filePath) {
+    console.log(`Deleting file ${filePath}`);
+    
+    const cmd = `rm ${filePath}`;
+    exec(cmd,
+      async (error) => {
+        if (error) {
+          console.error(`Unable to delete file ${filePath}: ${error.message}`);
+        }
+    });
+}
+
+module.exports = { findFile, moveFile, deleteFile }
