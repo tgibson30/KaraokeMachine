@@ -1,0 +1,56 @@
+services:
+  karaoke_machine:
+    build: .
+    ports:
+      - '25565:25565'
+    expose:
+      - '25565'
+    volumes:
+      - ./app/tracks:/app/tracks
+      - ./app/lyrics:/app/lyrics
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - GLOBAL_ROOT_DIRECTORY=${PWD}/app
+    secrets:
+      - km_secrets.json
+    networks:
+      - backnet
+    depends_on:
+      mysql_db:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync
+          path: ./app/public
+          target: /app/public
+        - action: rebuild
+          path: ./app/src
+
+  mysql_db:
+    image: mysql:8.0
+    cap_add:
+      - SYS_NICE
+    restart: always
+    environment:
+      - MYSQL_DATABASE=karaoke_db
+      - MYSQL_ROOT_PASSWORD=kGCTPpPbG3
+    ports:
+      - '3306:3306'
+    expose:
+      - '3306'
+    volumes:
+      - /mnt/disk01/karaokemachine_data:/var/lib/mysql
+    networks:
+      - backnet
+    healthcheck:
+      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+networks:
+  backnet:
+    driver: bridge
+
+secrets:
+  km_secrets.json:
+    file: ./secrets.json

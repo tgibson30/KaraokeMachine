@@ -1,0 +1,120 @@
+import { saveSessionVariables } from "../shared/utilities.js";
+import { DEBUG_MODE, DEFAULT_VOLUME } from "../shared/settings.js";
+import { SpotifyPlayer } from "./utilites/SpotifyPlayer.js";
+
+export function setupSocketEvents(socket) {
+
+    socket.on('InitializeResponse', res => {
+        if (DEBUG_MODE) console.log("Initialize response received!", res);
+        CLIENTID = res.clientId;
+        SESSIONTOKEN = res.sessionToken;
+        SPOTIFY_WEB_TOKEN = res.spotifyWebToken?res.spotifyWebToken:"";
+        saveSessionVariables({clientId:res.clientId, sessionToken:res.sessionToken});
+        REQUESTSTATUS = "resolved";
+        INITIALIZED = true;
+        
+        if (CLIENTID && SESSIONTOKEN) {
+            if (DEBUG_MODE) console.log("Session initialized successfully!");
+
+            if (SPOTIFY_WEB_TOKEN) {
+                if (WEB_PLAYBACK_SDK_READY) {
+                    SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+                } else {
+                    window.onSpotifyWebPlaybackSDKReady = () => {
+                        SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+                    }
+                }
+            }
+
+        } else {
+            ERRFLAG = true;
+            ERRMSG = "Unable to initiate session with the server.";
+            if (DEBUG_MODE) console.log(ERRMSG);
+        }
+    });
+
+    socket.on("ClientCredentials", (callback) => {
+        const res = {
+            clientId: CLIENTID,
+            clientType: "display",
+            sessionToken: SESSIONTOKEN
+        }
+        callback(res);
+    });
+
+    socket.on('SceneResponse', res => {
+        if (DEBUG_MODE) console.log("Scene response received!", res);
+        CURRENTSCENE = res.scene;
+        saveSessionVariables({CURRENTSCENE:res.scene});
+
+        CONTINUEPROGRAM = res.continueProgram;
+        ERRFLAG = res.errFlag;
+        ERRMSG = res.errMsg;
+        MODULEPARAMS = JSON.parse(res.params);
+        SCENE_READY = true;
+        REQUESTSTATUS = "resolved";
+    });
+
+    socket.on('UserConnected', res => {
+        if (DEBUG_MODE) console.log("A user connected! clientId: ", res.clientId);
+        if (!USERLIST.some(user => user.clientId === res.clientId)) USERLIST.push({
+            clientId: res.clientId,
+            userData:JSON.parse(JSON.stringify(res.userData))
+        });
+        saveSessionVariables({USERLIST:USERLIST});
+    });
+
+    socket.on("StartSession", res => {
+        if (DEBUG_MODE) console.log("Start session request recieved");
+        RUNSESSION = true;
+        saveSessionVariables({RUNSESSION:RUNSESSION});
+    });
+
+    socket.on("MasterJoined", res => {
+        if (DEBUG_MODE) console.log("Stage master joined");
+        STAGE_MASTER_JOINED = true;
+        saveSessionVariables({STAGE_MASTER_JOINED:STAGE_MASTER_JOINED});
+    });
+
+    socket.on("ServerReady", res => {
+        if (DEBUG_MODE) console.log("ServerReady response received!", res);
+
+        SERVER_READY = true;
+        SPOTIFY_WEB_TOKEN = res.spotifyWebToken;
+
+        if (WEB_PLAYBACK_SDK_READY) {
+            SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+        }
+
+        saveSessionVariables({
+            SERVER_READY: SERVER_READY,
+            //SPOTIFY_WEB_TOKEN: res.spotifyWebToken
+        });
+    });
+
+    socket.on("SkipScene", () => {
+        SKIP_SCENE = true;
+    });
+
+    socket.on("KarokeQueueUpdate", res => {
+        if (DEBUG_MODE) console.log("Update to karaoke queue detected!", res)
+    });
+
+    socket.on("Stage: IncreaseLyricOffset", async (res) => {
+        LYRICS_OFFSET += res.value;
+        if (DEBUG_MODE) console.log("Increasing lyrics offset. New value:", LYRICS_OFFSET);
+	  })
+
+    socket.on("Stage: DecreaseLyricOffset", async (res) => {
+        LYRICS_OFFSET -= res.value;
+        if (DEBUG_MODE) console.log("Decreasing lyrics offset. New value:", LYRICS_OFFSET);
+    })
+
+    socket.on("SpotifyWebTokenRefresh", async (res) => {
+        if (DEBUG_MODE) console.log("Spotify authentication refreshed!");
+        SPOTIFY_WEB_TOKEN = res.spotifyWebToken;
+        saveSessionVariables({
+            SPOTIFY_WEB_TOKEN: res.spotifyWebToken
+        });
+    })
+}
