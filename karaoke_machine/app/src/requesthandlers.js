@@ -74,31 +74,31 @@ async function handleQueueKaraokeTrackRequest(req) {
 	let karaokeQueue = await getKaraokeQueue(req.sessionToken);
     broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
 
-	fetchKaraokeTrack(trackId)
-	.then( async () => {
-		fetchLyrics(trackId, req.sessionToken)
-		.then( async () => {
-			// if everything around the track has already been cached notify sessions otherwise we'll update the sessions via Express when we hear back from the audio processing server
-			if (await cachedKaraokeTrackExists(trackId)) {
-				karaokeQueue = await getKaraokeQueue(req.sessionToken);
-				broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
-			}
-		})
-		.catch( async (error) => {
-			console.error(`Unable to fetch karaoke lyrics for track (trackId: ${trackId}) `, error);
-			await handleFailedStatus();
-		})
-	})
-	.catch( async (error) => {
-		console.log(`Unable to fetch karaoke track (trackId: ${trackId}) `, error);
-		await handleFailedStatus();
-	});
+	// fetchKaraokeTrack(trackId)
+	// .then( async () => {
+	// 	fetchLyrics(trackId, req.sessionToken)
+	// 	.then( async () => {
+	// 		// if everything around the track has already been cached notify sessions otherwise we'll update the sessions via Express when we hear back from the audio processing server
+	// 		if (await cachedKaraokeTrackExists(trackId)) {
+	// 			karaokeQueue = await getKaraokeQueue(req.sessionToken);
+	// 			broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
+	// 		}
+	// 	})
+	// 	.catch( async (error) => {
+	// 		console.error(`Unable to fetch karaoke lyrics for track (trackId: ${trackId}) `, error);
+	// 		await handleFailedStatus();
+	// 	})
+	// })
+	// .catch( async (error) => {
+	// 	console.log(`Unable to fetch karaoke track (trackId: ${trackId}) `, error);
+	// 	await handleFailedStatus();
+	// });
 
-	async function handleFailedStatus() {
-		await markTrackFailed(trackId);
-		karaokeQueue = await getKaraokeQueue(req.sessionToken);
-        broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
-	}
+	// async function handleFailedStatus() {
+	// 	await markTrackFailed(trackId);
+	// 	karaokeQueue = await getKaraokeQueue(req.sessionToken);
+    //     broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
+	// }
 }
 
 module.exports = { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest }

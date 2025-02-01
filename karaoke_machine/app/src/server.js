@@ -10,16 +10,20 @@ const io = new Server(server);
 
 const { setupExpress } = require("./Express");
 const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
-const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist } = require("./SQL");
+const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus } = require("./SQL");
 const { refreshAuthorizationToken } = require("./Spotify");
 const StageManager = require("./stagemanager");
 
 const config = require('./config.json');
+const { fetchLyrics } = require('./lyricsmanager.js');
+const { broadcastToAllClients } = require('./socketUtils.js');
+const { fetchKaraokeTrack } = require('./trackmanager.js');
 
 global.io = io;
 setupExpress();
 setupStageManagers();
 initializAactiveTokenRefreshIntervals();
+initializeKaraokeQueueProcessingIntervals();
 
 //TODO: periodically check the health of the audio server, signal error to active sessions if status is
 
@@ -196,6 +200,54 @@ async function initializAactiveTokenRefreshIntervals() {
 			console.log(`Stage manager for ${sessionToken} removed.`);
 		}
 	}
+}
+
+async function initializeKaraokeQueueProcessingIntervals() {
+	setInterval(async () => {
+		const trackRequest = await getNextRequestedKaraokeTrack2Process();
+
+		if (trackRequest?.status === 'requested') {
+			console.log(`TrackId '${trackRequest.trackId}' submitted for processing`)
+
+			await advanceKaraokeTrackRequestStatus(trackRequest.trackId);
+			signalSessions(trackRequest.trackId);
+
+			fetchKaraokeTrack(trackRequest.trackId)
+			.then( async () => {
+				fetchLyrics(trackRequest.trackId, trackRequest.sessionToken)
+				.then( async () => {
+					// if everything around the track has already been cached notify sessions otherwise we'll update the sessions later via Express when we hear back from the audio processing server
+					if (await cachedKaraokeTrackExists(trackRequest.trackId)) {
+						await advanceKaraokeTrackRequestStatus(trackRequest.trackId);
+						await signalSessions(trackRequest.trackId);
+					}
+				})
+				.catch( async (err) => {
+					console.error(`Unable to fetch karaoke lyrics for track (trackId: ${trackRequest.trackId}) `, err);
+					await handleFailedStatus(trackRequest.trackId);
+				})
+			})
+			.catch( async (err) => {
+				console.log(`Unable to fetch karaoke track (trackId: ${trackRequest.trackId}) `, err);
+				await handleFailedStatus(trackRequest.trackId);
+			});
+		
+			async function handleFailedStatus(trackId) {
+				await markTrackFailed(trackId);
+				signalSessions(trackId);
+			}
+
+			async function signalSessions(trackId) {
+				console.log(`Signaling ready track status for trackId '${trackId}'`);
+				const sessions = await getRequestingSessions(trackId);
+			
+				for (sessionToken of sessions) {
+					const karaokeQueue = await getKaraokeQueue(sessionToken);
+					broadcastToAllClients(sessionToken,'KarokeQueueUpdate', karaokeQueue);
+				}
+			}
+		}
+	}, 10000);
 }
 
 server.listen(config.listening_port, () => {

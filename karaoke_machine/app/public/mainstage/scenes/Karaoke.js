@@ -1,6 +1,5 @@
 import { DEBUG_MODE, FONT, LYRICS_FONT_SIZE } from "../../shared/settings.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
-import { AudioFader } from "../utilites/AudioFader.js";
 import { getLyrics } from "../utilites/getLyrics.js";
 import { getArtistsFromMetadata, getTrackInfo } from "../utilites/SpotifyPlayer.js";
 
@@ -22,13 +21,12 @@ export class Karaoke_Scene {
         this.endbuffertime = 3000;
         this.ready = false;
 
-        this.sceneAudioType = "FILE";
+        this.sceneAudioType = "LOCAL";
         this.trackId = params.trackId;
         this.lyricsFilePath = params.lyricsFilePath;
 
         this.trackInfo = undefined;
-        this.audioFader = undefined;
-        this.canCall_audioFader = true;
+        this.canCallAudioManager = true;
 
         this.titleFontSize = 10;
         this.artistsFontSize = 4;
@@ -59,7 +57,11 @@ export class Karaoke_Scene {
             return;
         }
 
-        this.updateAudio(timedelta);
+        if (!AUDIO_MANAGER.transitionComplete && this.canCallAudioManager) {
+            AUDIO_MANAGER.update(timedelta).then(() => this.canCallAudioManager = true);
+            this.canCallAudioManager = false;
+        }
+
         await this.setActiveLyric();
 
         if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1000;
@@ -72,20 +74,20 @@ export class Karaoke_Scene {
         this.drawScreen(this.opacity, timedelta);
 
         if (this.trackStartDelay <= 0 && !this.playbackStarted) {
-            await this.audioFader.playAudio();
+            await AUDIO_MANAGER.play(false);
             this.playbackStarted = true;
         } else {
             this.trackStartDelay -= timedelta;
         }
 
-        if ((await this.audioFader.trackComplete() || SKIP_SCENE) && !this.finalizeScene) {
+        if ((await AUDIO_MANAGER.trackComplete() || SKIP_SCENE) && !this.finalizeScene) {
             if (DEBUG_MODE && SKIP_SCENE) console.log("Skip requested detected! Finalizing current scene...");
             else if (DEBUG_MODE) console.log("Track complete. Finalizing current scene...");
             
-            if (SKIP_SCENE) this.audioFader = new AudioFader("SILENCE");
+            if (SKIP_SCENE) AUDIO_MANAGER.setTrack(null, "SILENCE");
             this.finalizeScene = true;
             
-        } else if (this.finalizeScene && this.opacity <= 0 && this.audioFader.complete) {
+        } else if (this.finalizeScene && this.opacity <= 0 && AUDIO_MANAGER.transitionComplete) {
             this.sceneComplete = true;
             SKIP_SCENE = false;
         }
@@ -110,38 +112,31 @@ export class Karaoke_Scene {
             if (DEBUG_MODE) console.log("Artists restructured:", this.trackInfo.artistLines);
 
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
-            if (!this.audioFader) this.audioFader = new AudioFader(this.sceneAudioType, this.trackId, {autoPlay: false});
+            AUDIO_MANAGER.setTrack(this.trackId, 'LOCAL', {autoPlay: false});
         }
 
         if (!this.lyrics) {
             this.lyrics = await getLyrics(this.trackId);
             if (!this.lyrics) {
-                this.signalError("There was an error fetching lyrics for the requested track (trackId: " + this.trackId)
+                this.signalError(`There was an error fetching lyrics for the requested track '${this.trackId}'`)
             } else {
                 if (DEBUG_MODE) console.log("Lyrics fetched: ",this.lyrics)
-                //this.resizeLyrics();
                 this.lyrics = this.structureLyrics(this.lyrics);
                 if (DEBUG_MODE) console.log("Lyics restructured:", this.lyrics);
             }
         }
 
-        if (this.audioFader?.nowPlaying?.id === this.trackId) {
-            this.ready = true;
+        if (!AUDIO_MANAGER.transitionComplete && this.canCallAudioManager) {
+            AUDIO_MANAGER.update(timedelta).then(() => this.canCallAudioManager = true);
+            this.canCallAudioManager = false;
         }
+        if (AUDIO_MANAGER.ready) this.ready = true;
 
-        if (USER_INTERACTION_SET) this.updateAudio(timedelta);
-        else {
+        if (!USER_INTERACTION_SET) {
             ctx.save();
             ctx.translate(this.screenWidth/2, this.screenHeight/2);
             ClickToStart_Overlay(ctx, 1);
             ctx.restore();
-        }
-    }
-
-    updateAudio(timedelta) {
-        if (!this.audioFader.complete && this.canCall_audioFader) {
-            this.audioFader.update(timedelta).then(() => this.canCall_audioFader = true);
-            this.canCall_audioFader = false;
         }
     }
 
@@ -200,7 +195,6 @@ export class Karaoke_Scene {
         for (let i = 0; i < this.trackInfo.artistLines.length; i++) {
             ctx.fillText(this.trackInfo.artistLines[i], -ctx.measureText(this.trackInfo.artistLines[i]).width/2, artistYpos + (artistSpacing * i));   
         }
-        //ctx.fillText(this.trackInfo.artists, -ctx.measureText(this.trackInfo.artists).width/2, artistYpos);
 
         ctx.restore();
     }
@@ -238,7 +232,7 @@ export class Karaoke_Scene {
 
     async setActiveLyric() {
         if (!this.playbackStarted) return;
-        const trackTime = await this.audioFader.getPlaybackTimeMillis() + this.lyricsTimingOffset;
+        const trackTime = await AUDIO_MANAGER.getPlaybackTimeMillis() + this.lyricsTimingOffset;
 
         let lyricsActive = false;
         let activeLineGroup = 0;
@@ -354,6 +348,10 @@ export class Karaoke_Scene {
     signalError(errMsg) {
         this.errFlag = true;
         this.errMsg = errMsg;
-        if (this.audioFader) this.audioFader.pauseAudio();
+        try {
+            AUDIO_MANAGER.pause();
+        } catch (err) {
+            console.error(err);
+        }
     }
 }

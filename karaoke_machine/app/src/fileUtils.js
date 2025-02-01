@@ -29,15 +29,17 @@ async function moveFile(sourceFilePath, targetFilePath) {
 }
 
 async function deleteFile(filePath) {
-    console.log(`Deleting file ${filePath}`);
-    
-    const cmd = `rm ${filePath}`;
-    exec(cmd,
-      async (error) => {
-        if (error) {
-          console.error(`Unable to delete file ${filePath}: ${error.message}`);
-        }
-    });
+  console.log(`Deleting file ${filePath}`);
+
+  const cmd = `rm -r ${filePath}`;
+  exec(cmd,
+    async (error) => {
+      if (error) {
+        console.error(`Unable to delete file ${filePath}: ${error.message}`);
+      } else {
+        console.log(`File ${filePath} deleted`);
+      }
+  });
 }
 
 module.exports = { findFile, moveFile, deleteFile }

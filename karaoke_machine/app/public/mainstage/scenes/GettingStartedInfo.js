@@ -3,7 +3,7 @@ import { DEBUG_MODE, FONT } from "../../shared/settings.js";
 // based on the status of the application
 export class GettingStartedInfo_Module {
     constructor(params) {
-        this.sceneType = "GettingStartedInfo_Module";
+        this.sceneType = "GettingStartedInfo";
 
         this.ctx = params.ctx;
         this.screenWidth = this.ctx.canvas.width;

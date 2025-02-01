@@ -1,5 +1,5 @@
 import { saveSessionVariables } from "../shared/utilities.js";
-import { DEBUG_MODE, DEFAULT_VOLUME } from "../shared/settings.js";
+import { DEBUG_MODE } from "../shared/settings.js";
 import { SpotifyPlayer } from "./utilites/SpotifyPlayer.js";
 
 export function setupSocketEvents(socket) {
@@ -18,10 +18,10 @@ export function setupSocketEvents(socket) {
 
             if (SPOTIFY_WEB_TOKEN) {
                 if (WEB_PLAYBACK_SDK_READY) {
-                    SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+                    WEB_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
                 } else {
                     window.onSpotifyWebPlaybackSDKReady = () => {
-                        SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+                        WEB_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
                     }
                 }
             }
@@ -83,7 +83,7 @@ export function setupSocketEvents(socket) {
         SPOTIFY_WEB_TOKEN = res.spotifyWebToken;
 
         if (WEB_PLAYBACK_SDK_READY) {
-            SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
+            WEB_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
         }
 
         saveSessionVariables({

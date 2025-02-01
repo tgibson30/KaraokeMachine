@@ -4,6 +4,7 @@ import { StageServer } from "./stage_server.js";
 import { getSceneObj } from "./getSceneObj.js";
 import { SpotifyPlayer } from "./utilites/SpotifyPlayer.js";
 import { LoadingScreen } from "./overlays/LoadingScreen.js";
+import { AudioManager } from "./utilites/AudioManager.js";
 
 function  handleClick() {
     USER_INTERACTION_SET = true;
@@ -43,9 +44,13 @@ async function loop (timestamp) {
     if (!lasttime) lasttime = timestamp;
     timedelta = timestamp - lasttime;
 
+    if (WEB_PLAYER_READY && AUDIO_MANAGER === undefined) {
+        AUDIO_MANAGER = new AudioManager();
+    }
+
     if (nowPlaying) {
         if ( !nowPlaying.sceneComplete ) {
-                await nowPlaying.update(timestamp, timedelta)
+                await nowPlaying.update(timestamp, timedelta);
             try {
                 //await nowPlaying.update(timestamp, timedelta)
             } catch (error) {
@@ -84,7 +89,7 @@ async function loop (timestamp) {
     }
 
     if ((updateModuleFlag || !nowPlaying?.ready) && USER_INTERACTION_SET) {
-        if ((timestamp - lastTimeScenePlayed) >= 1000) {
+        if ((timestamp - lastTimeScenePlayed) >= 2000) {
             loadingScreen.update(timedelta);
         }
     } else {
@@ -92,7 +97,7 @@ async function loop (timestamp) {
     }
 
     if (updateModuleFlag && server.sceneReady() && !errFlag) {
-        if (INTERRUPTED_SESSION_FLAG && !SPOTIFY_PLAYER_READY) { // if browser was restarted, it's annoying to handle initializing players in the modules, let them finish before going back into them
+        if (INTERRUPTED_SESSION_FLAG && !WEB_PLAYER_READY) { // if browser was restarted, it's annoying to handle initializing players in the modules, let them finish before going back into them
             // do nothing
         } else {
             if (server.error()) {
@@ -140,18 +145,4 @@ function initializeSession() {
     if (sessionVars.RUNSESSION) RUNSESSION = sessionVars.RUNSESSION;
     if (sessionVars.SERVER_READY) SERVER_READY = sessionVars.SERVER_READY;
     if (sessionVars.STAGE_MASTER_JOINED) STAGE_MASTER_JOINED = sessionVars.STAGE_MASTER_JOINED;
-    if (sessionVars.AUDIO_NOW_PLAYING) {
-        AUDIO_NOW_PLAYING = JSON.parse(sessionVars.AUDIO_NOW_PLAYING);
-    }
-    // if (sessionVars.SPOTIFY_WEB_TOKEN) {
-    //     SPOTIFY_WEB_TOKEN = sessionVars.SPOTIFY_WEB_TOKEN;
-       
-    //     if (WEB_PLAYBACK_SDK_READY) {
-    //         SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
-    //     } else {
-    //         window.onSpotifyWebPlaybackSDKReady = () => {
-    //             SPOTIFY_PLAYER = new SpotifyPlayer(SPOTIFY_WEB_TOKEN);
-    //         }
-    //     }
-    // }
 }

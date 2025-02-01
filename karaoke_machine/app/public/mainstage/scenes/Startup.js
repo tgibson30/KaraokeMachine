@@ -4,7 +4,7 @@ let ctx;
 
 export class Startup_Module {
     constructor( params ) {
-        this.sceneType = "Startup_Module";
+        this.sceneType = "Startup";
         this.params = params;
         ctx = params.ctx;
 
@@ -150,7 +150,7 @@ export class Startup_Module {
             ctx.save();
 
             if (!STAGE_MASTER_JOINED) this.statusMessage.new = "Waiting on stage master to join";
-            else if (!SPOTIFY_PLAYER_READY) this.statusMessage.new = "Initializing audio player";
+            else if (!WEB_PLAYER_READY) this.statusMessage.new = "Initializing audio player";
             else if (!SERVER_READY) this.statusMessage.new = "Waiting on server";
             else if (!USER_INTERACTION_SET) this.statusMessage.new = "Click to start";
 
@@ -180,7 +180,7 @@ export class Startup_Module {
     }
 
     canStartSession() {
-        return STAGE_MASTER_JOINED && USER_INTERACTION_SET && SERVER_READY && SPOTIFY_PLAYER_READY;
+        return STAGE_MASTER_JOINED && USER_INTERACTION_SET && SERVER_READY && WEB_PLAYER_READY;
     }
 
     update(timestamp, timedelta) {

@@ -199,6 +199,17 @@ async function getNextKaraokeTrack(sessionToken) {
 	return rows[0];
 }
 
+async function getNextRequestedKaraokeTrack2Process() {
+	querystr = `SELECT r.RequestedTrackId AS trackId, r.Status AS status, s.SessionToken AS sessionToken FROM KaraokeTrackRequests r INNER JOIN Sessions s ON s.SessionKey = r.SessionKey WHERE r.Status = 'processing' OR r.Status = 'requested' ORDER BY r.RequestKey ASC LIMIT 1;`;
+	const [rows] = await sql.execute(querystr);
+	return rows[0];
+}
+
+async function advanceKaraokeTrackRequestStatus(trackId) {
+	querystr = `CALL AdvanceKaraokeTrackRequestStatus('${trackId}');`;
+	await sql.execute(querystr);
+}
+
 async function markKaraokeTrackRequestPlaying(trackId, sessionToken, clientId) {
 	querystr = `CALL MarkKaraokeTrackRequestPlaying('${trackId}','${sessionToken}','${clientId}');`;
 	await sql.execute(querystr);
@@ -301,5 +312,7 @@ module.exports = {
 	saveSessionBasePlaylist,
 	getActiveSessions,
 	updateSessionStatus,
-	getRequestingSessions
+	getRequestingSessions,
+	getNextRequestedKaraokeTrack2Process,
+	advanceKaraokeTrackRequestStatus
 };

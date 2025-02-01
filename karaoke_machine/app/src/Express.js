@@ -140,8 +140,10 @@ function setupExpress() {
 }
 
 async function handleTrackReady(trackId) {
-	console.log(`Recieved processed track (trackId: ${trackId}) from audio processing server. Signaling ready track status.`)
+	console.log(`Finished recieving processed track files (trackId: ${trackId}) from audio processing server.`)
 
+	// Note that the markTrack*Ready script lyrics, accompaniment, and vocals are also in charge of updating the karaoke queue in the RDBMS.
+	// ... So no need to update queue status. Just broadcast the updated queue.
 	await signalSessions(trackId);
 	await cleanupTrackStaging(trackId);
 }
@@ -155,6 +157,7 @@ async function handleTrackFailed(trackId) {
 }
 
 async function signalSessions(trackId) {
+	console.log(`Signaling ready track status for trackId '${trackId}'`);
 	const sessions = await getRequestingSessions(trackId);
 
 	for (sessionToken of sessions) {

@@ -1,11 +1,10 @@
 import { DISCOVER_MUSIC_DURATION, FONT } from "../../shared/settings.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
-import { AudioFader } from "../utilites/AudioFader.js";
 import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
 
 export class DiscoverNewMusic_Module {
     constructor(params) {
-        this.sceneType = "DiscoverNewMusic_Module";
+        this.sceneType = "DiscoverNewMusic";
         this.ctx = params.ctx;
         this.screenWidth = this.ctx.canvas.width;
         this.screenHeight = this.ctx.canvas.height;
@@ -21,9 +20,8 @@ export class DiscoverNewMusic_Module {
 
         this.trackId = params.trackId;
         this.trackInfo = undefined;
-        this.audioFader = undefined;
-        this.canCall_audioFader = true;
         this.playTimeout = DISCOVER_MUSIC_DURATION;
+        this.canCallAudioManager = true;
 
         this.titleScrollText = "";
         this.artistScrollText = "";
@@ -31,33 +29,36 @@ export class DiscoverNewMusic_Module {
         this.artistScrollXPos = 0;
     }
 
-    async update(timestamp,timedelta) {
+    async update(timestamp, timedelta) {
         if (!this.ready) {
-            await this.setupScene(timedelta);
+            await this.setupScene(timestamp, timedelta);
             return;
         }
 
-        this.updateAudio(timedelta);
+        if (!AUDIO_MANAGER.transitionComplete && this.canCallAudioManager) {
+            AUDIO_MANAGER.update(timedelta).then(() => this.canCallAudioManager = true);
+            this.canCallAudioManager = false;
+        }
 
-        if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1000;
+        if (this.opacity < 1 && this.fadein) this.opacity += timedelta/3000;
         else if (this.fadein) {
             this.fadein = false;
         } else if (this.finalizeScene && this.opacity > 0) {
-            this.opacity = Math.max(this.opacity - timedelta/1500, 0);
+            this.opacity = Math.max(this.opacity - timedelta/3000, 0);
         }
 
         this.drawScreen(this.opacity, timedelta);
 
         this.playTimeout -= timedelta;
         if (this.playTimeout <= 0 && !this.finalizeScene) {
-            this.audioFader = new AudioFader("SILENCE");
+            AUDIO_MANAGER.setTrack(null, "SILENCE", {fadeTime:5000});
             this.finalizeScene = true;
-        } else if (this.finalizeScene && this.opacity <= 0 && this.audioFader.complete) {
+        } else if (this.finalizeScene && this.opacity <= 0 && AUDIO_MANAGER.transitionComplete) {
             this.sceneComplete = true;
         }
     }
 
-    async setupScene(timedelta) {
+    async setupScene(timestamp, timedelta) {
         const ctx = this.ctx;
 
         if (!this.trackInfo) {
@@ -70,27 +71,22 @@ export class DiscoverNewMusic_Module {
                 duration: trackResp.duration_ms
             };
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
-            const pos = Math.floor(this.trackInfo.duration*0.25);
-            if (!this.audioFader) this.audioFader = new AudioFader("SPOTIFY", this.trackId, {pos: pos});
+            const startPos = Math.floor(this.trackInfo.duration*0.25);
+            AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:6000})
         }
 
-        if (this.audioFader?.nowPlaying?.id === this.trackId) {
-            this.ready = true;
+        if (!AUDIO_MANAGER.transitionComplete && this.canCallAudioManager) {
+            AUDIO_MANAGER.update(timedelta).then(() => this.canCallAudioManager = true);
+            this.canCallAudioManager = false;
         }
 
-        if (USER_INTERACTION_SET) this.updateAudio(timedelta);
-        else {
+        if (AUDIO_MANAGER.ready) this.ready = true;
+
+        if (!USER_INTERACTION_SET) {
             ctx.save();
             ctx.translate(this.screenWidth/2, this.screenHeight/2);
             ClickToStart_Overlay(ctx, 1);
             ctx.restore();
-        }
-    }
-
-    updateAudio(timedelta) {
-        if (!this.audioFader.complete && this.canCall_audioFader) {
-            this.audioFader.update(timedelta).then(() => this.canCall_audioFader = true);
-            this.canCall_audioFader = false;
         }
     }
 

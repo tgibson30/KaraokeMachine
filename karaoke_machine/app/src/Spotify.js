@@ -60,7 +60,10 @@ async function getRandomSpotifyTrackFromPlaylist(sessionToken, playlistId) {
 
         URL = trackData.next; // get the URL for the next set of results
     }
-    const max = Math.floor(trackIds.length);
+
+    trackIds.sort();
+
+    const max = trackIds.length;
     const index = Math.floor(Math.random() * max);
     const randTrackId = trackIds[index];
 

@@ -2,7 +2,7 @@ import { FONT } from "../../shared/settings.js";
 
 export class Error_Module {
     constructor(params) {
-        this.sceneType = "Error_Module";
+        this.sceneType = "Error";
         this.ctx = params.ctx;
         this.screenWidth = this.ctx.canvas.width;
         this.screenHeight = this.ctx.canvas.height;

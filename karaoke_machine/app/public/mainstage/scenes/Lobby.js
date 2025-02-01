@@ -2,14 +2,13 @@ import { DEBUG_MODE, FONT } from "../../shared/settings.js";
 import { saveSessionVariables } from "../../shared/utilities.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { MusicCard } from "../overlays/MusicCard.js";
-import { AudioFader } from "../utilites/AudioFader.js";
 import { QRCode } from "../utilites/qrcode.js";
 import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
 
 // based on the status of the application
 export class Lobby_Module {
     constructor(params) {
-        this.sceneType = "Lobby_Module";
+        this.sceneType = "Lobby";
         RUNSESSION = false;
         saveSessionVariables({RUNSESSION: RUNSESSION});
 
@@ -50,8 +49,7 @@ export class Lobby_Module {
 
         this.trackId = params.trackId;
         this.trackInfo = undefined;
-        this.audioFader = undefined;
-        this.canCall_audioFader = true;
+        this.canCallAudioManager = true;
 
         this.musicCardPhase = 0;
         this.easeInFunc = (t) => 1 - (1 - t) * (1 - t);
@@ -189,19 +187,15 @@ export class Lobby_Module {
                 duration: trackResp.duration_ms
             };
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
-            if (!this.audioFader) this.audioFader = new AudioFader("SPOTIFY", this.trackId, {fadeTime:5000});
+            AUDIO_MANAGER.setTrack(this.trackId,"WEB_PLAYER",{fadeTime:6000});
         }
 
-        if (USER_INTERACTION_SET && this.audioFader) {
-            if (!this.audioFader.complete && this.canCall_audioFader) {
-                this.audioFader.update(timedelta).then(() => this.canCall_audioFader = true);
-                this.canCall_audioFader = false;
-            }
+        if (!AUDIO_MANAGER.transitionComplete && this.canCallAudioManager) {
+            AUDIO_MANAGER.update(timedelta).then(() => this.canCallAudioManager = true);
+            this.canCallAudioManager = false;
         }
 
-        if (AUDIO_NOW_PLAYING?.id === this.trackId ) {
-            this.ready = true;
-        }
+        if (AUDIO_MANAGER.ready) this.ready = true;
         
         if (this.ready) {
             if (this.opacity < 1 && this.fadein) {

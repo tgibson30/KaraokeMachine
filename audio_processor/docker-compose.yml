@@ -11,6 +11,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - GLOBAL_ROOT_DIRECTORY=${PWD}/app
+      - DEV_MODE="TRUE"
     develop:
       watch:
         - action: rebuild

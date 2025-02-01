@@ -215,32 +215,46 @@ BEGIN
    IF (BINARY CachedKaraokeTrackExists(_trackId) = BINARY 'true') THEN
       SET _status = 'ready';
    ELSE
-      SET _status = 'processing';
+      SET _status = 'requested';
    END IF;
 
    INSERT INTO KaraokeTrackRequests (RequestedTrackId, SessionKey, RequestingClientKey, Status)
    VALUES (_trackId, _sessionKey, _requestingClientKey, _status);
 END;
 
-DROP PROCEDURE IF EXISTS UpdateKaraokeTrackRequestStatus;
-CREATE PROCEDURE UpdateKaraokeTrackRequestStatus(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20), _status varchar(50))
+DROP PROCEDURE IF EXISTS AdvanceKaraokeTrackRequestStatus;
+CREATE PROCEDURE AdvanceKaraokeTrackRequestStatus(_trackId varchar(100))
 DETERMINISTIC
 BEGIN
-   DECLARE _requestingClientKey int;
-   DECLARE _sessionKey int;
-   DECLARE _requestKey int;
+   DECLARE _currentRequestStatus varchar(50);
+   DECLARE _newRequestStatus varchar(50);
 
-   SELECT ClientKey INTO _requestingClientKey FROM Clients WHERE ClientId = _clientId;
-   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
-   
-   SELECT RequestKey INTO _requestKey
+   SELECT Status INTO _currentRequestStatus
    FROM KaraokeTrackRequests
-   WHERE RequestingClientKey = _requestingClientKey
-   AND SessionKey = _sessionKey;
+   WHERE RequestedTrackId = _trackId
+   AND Status <> 'played'
+   AND Status <> 'failed'
+   ORDER BY RequestKey ASC
+   LIMIT 1;
+
+   IF (_currentRequestStatus = 'requested') THEN
+      SET _newRequestStatus = 'processing';
+   ELSE
+      SET _newRequestStatus = 'ready';
+   END IF;
+   
+   DROP TEMPORARY TABLE IF EXISTS _requestkeys;
+   CREATE TEMPORARY TABLE _requestkeys
+      SELECT RequestKey AS _requestKey FROM KaraokeTrackRequests
+      WHERE RequestedTrackId = _trackId
+      AND Status <> 'played'
+      AND Status <> 'failed';
 
    UPDATE KaraokeTrackRequests
-   SET Status = _status
-   WHERE RequestKey = _requestKey;
+   SET Status = _newRequestStatus
+   WHERE RequestKey IN (SELECT _requestKey FROM _requestkeys);
+
+   DROP TEMPORARY TABLE _requestkeys;
 END;
 
 DROP FUNCTION IF EXISTS GetKaraokeTrackRequestStatus;
@@ -314,13 +328,14 @@ DETERMINISTIC
 BEGIN
    DROP TEMPORARY TABLE IF EXISTS _requestkeys;
    CREATE TEMPORARY TABLE _requestkeys
-      SELECT RequestKey FROM KaraokeTrackRequests
-      WHERE Status <> 'played'
+      SELECT RequestKey AS _requestKey FROM KaraokeTrackRequests
+      WHERE RequestedTrackId = _trackId
+      AND Status <> 'played'
       AND Status <> 'failed';
 
    UPDATE KaraokeTrackRequests
    SET Status = 'ready'
-   WHERE RequestKey IN (SELECT RequestKey FROM _requestkeys);
+   WHERE RequestKey IN (SELECT _requestKey FROM _requestkeys);
 
    DROP TEMPORARY TABLE _requestkeys;
 END;
@@ -342,7 +357,7 @@ BEGIN
    WHERE TrackKey = _trackKey;
 
    IF (_vocalsReady = 1 AND _lyricsReady = 1) THEN
-      CALL MarkKaraokeTrackRequestsReady(_trackId);
+      CALL AdvanceKaraokeTrackRequestStatus(_trackId);
    END IF;
 END;
 
@@ -363,7 +378,7 @@ BEGIN
    WHERE TrackKey = _trackKey;
 
    IF (_accompanimentReady = 1 AND _lyricsReady = 1) THEN
-      CALL MarkKaraokeTrackRequestsReady(_trackId);
+      CALL AdvanceKaraokeTrackRequestStatus(_trackId);
    END IF;
 END;
 
@@ -384,7 +399,7 @@ BEGIN
    WHERE TrackKey = _trackKey;
 
    IF (_accompanimentReady = 1 AND _vocalsReady = 1) THEN
-      CALL MarkKaraokeTrackRequestsReady(_trackId);
+      CALL AdvanceKaraokeTrackRequestStatus(_trackId);
    END IF;
 END;
 

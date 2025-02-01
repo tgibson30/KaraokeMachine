@@ -1,9 +1,11 @@
-import { BASE_URL, DEBUG_MODE } from "../../shared/settings.js";
+import { DEBUG_MODE } from "../../shared/settings.js";
+
+const origin = document.location.origin;
 
 export async function getLyrics(trackId) {
-    const lyricsURL = `${BASE_URL}/lyrics?trackId=${trackId}`;
+    const lyricsURL = `${origin}/karaokemachine/lyrics?trackId=${trackId}`;
     
-    if (DEBUG_MODE) console.log("Fetching lyrics for track (trackId: " + trackId);
+    if (DEBUG_MODE) console.log(`Fetching lyrics for track '${trackId}'`);
     const res = await fetch (lyricsURL, {
         method: "GET",
         headers: {
