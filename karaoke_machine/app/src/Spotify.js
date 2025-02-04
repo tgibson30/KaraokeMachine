@@ -2,9 +2,10 @@ const http = require('http');
 const { getSpotifyWebToken, getSpotifyRefreshToken, setSpotifyWebToken, setSpotifyRefreshToken, getSocketConnectionId, getStageClientId } = require("./SQL");
 
 const secrets = require('/run/secrets/km_secrets.json');
-
-const spotifyAppClientId = secrets.spotify_client_id;
 const spotifyAppClientSecret = secrets.spotify_client_secret;
+
+const spotifyData = require('./spotify_client_id.json');
+const spotifyAppClientId = spotifyData.spotify_client_id;
 
 async function fetchSpotifyMetadata(trackId, authorizationToken) {
     return new Promise(async (resolve) => {

@@ -6,7 +6,7 @@ async function findFile(directory, fileName) {
 
         fs.readdir(directory, (err, files) => {
             if (err) {
-                console.error('lyricsmanager: findFile: Error reading directory:', err);
+                console.error('findFile: Error reading directory:', err);
                 return;
             }
 

@@ -1,8 +1,7 @@
 const express = require('express');
 const app = express();
-const path = require('path');
 const fs = require('fs');
-const { checkSessionToken, checkClientId, markTrackVocalsReady, cachedKaraokeTrackExists, markTrackAccompanimentReady, getRequestingSessions, getKaraokeQueue, markTrackFailed } = require('./SQL');
+const { checkSessionToken, checkClientId, markTrackVocalsReady, cachedKaraokeTrackExists, markTrackAccompanimentReady, getRequestingSessions, getKaraokeQueue, markTrackFailed, cachedLyricsExists } = require('./SQL');
 const { getCachedTrackPath, getStagingTrackPath } = require('./trackmanager');
 const { getCachedLyricsPath } = require('./lyricsmanager');
 const { deleteFile } = require('./fileUtils');
@@ -153,11 +152,11 @@ async function handleTrackFailed(trackId) {
 
 	await markTrackFailed(trackId);
 	await signalSessions(trackId);
-	await cleanupTrackStaging(trackId);
+	//await cleanupTrackStaging(trackId);
 }
 
 async function signalSessions(trackId) {
-	console.log(`Signaling ready track status for trackId '${trackId}'`);
+	console.log(`Broadcasting track status for trackId '${trackId}'`);
 	const sessions = await getRequestingSessions(trackId);
 
 	for (sessionToken of sessions) {
@@ -168,8 +167,13 @@ async function signalSessions(trackId) {
 
 async function cleanupTrackStaging(trackId) {
 	// clean-up the mp3 file from the staging direcotry
-	const filepath = await getStagingTrackPath(trackId);
-	deleteFile(filepath);
+	const trackFilepath = await getStagingTrackPath(trackId);
+	deleteFile(trackFilepath);
+
+	// if (await cachedLyricsExists(trackId)){
+	// 	const cachedLyricsFilePath = await getCachedLyricsPath(trackId);
+	// 	deleteFile(lyricsFilePath);
+	// }
 }
 
 

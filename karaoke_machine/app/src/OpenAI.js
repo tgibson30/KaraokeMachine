@@ -1,6 +1,6 @@
 const OpenAI = require('openai');
 
-const config = require('./config.json');
+const config = require('./server_config.json');
 const secrets = require('/run/secrets/km_secrets.json');
 
 const client = new OpenAI({

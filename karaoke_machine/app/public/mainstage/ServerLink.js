@@ -3,7 +3,7 @@ import { DEBUG_MODE, BASE_PLAYLIST_ID } from "../shared/settings.js";
 import { setupSocketEvents } from "./SocketIO.js";
 import { getSceneObj } from "./getSceneObj.js";
 
-export class StageServer {
+export class ServerLink {
     constructor() {
         this.socket = io();
         this.clientType = "display";

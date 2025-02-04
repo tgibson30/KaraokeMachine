@@ -1,8 +1,7 @@
 import { DEBUG_MODE } from "../shared/settings.js";
 import { loadSessionVariables } from "../shared/utilities.js";
-import { StageServer } from "./stage_server.js";
+import { ServerLink } from "./ServerLink.js";
 import { getSceneObj } from "./getSceneObj.js";
-import { SpotifyPlayer } from "./utilites/SpotifyPlayer.js";
 import { LoadingScreen } from "./overlays/LoadingScreen.js";
 import { AudioManager } from "./utilites/AudioManager.js";
 
@@ -31,7 +30,7 @@ let stopRequest = false;
 let errFlag = false;
 
 initializeSession();
-const server = new StageServer(document);
+const server = new ServerLink(document);
 
 let nowPlaying = undefined;
 const loadingScreen = new LoadingScreen(ctx);
@@ -39,6 +38,7 @@ const loadingScreen = new LoadingScreen(ctx);
 let lasttime = undefined;
 let timedelta = undefined;
 let lastTimeScenePlayed = undefined;
+let canCallAudioManager = true;
 
 async function loop (timestamp) {
     if (!lasttime) lasttime = timestamp;
@@ -46,6 +46,11 @@ async function loop (timestamp) {
 
     if (WEB_PLAYER_READY && AUDIO_MANAGER === undefined) {
         AUDIO_MANAGER = new AudioManager();
+    } else if (AUDIO_MANAGER) {
+        if (!AUDIO_MANAGER.transitionComplete && canCallAudioManager) {
+            AUDIO_MANAGER.update(timedelta).then(() => canCallAudioManager = true);
+            canCallAudioManager = false;
+        }
     }
 
     if (nowPlaying) {

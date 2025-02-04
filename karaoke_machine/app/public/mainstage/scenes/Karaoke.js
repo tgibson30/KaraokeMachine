@@ -26,8 +26,7 @@ export class Karaoke_Scene {
         this.lyricsFilePath = params.lyricsFilePath;
 
         this.trackInfo = undefined;
-        this.canCallAudioManager = true;
-
+        
         this.titleFontSize = 10;
         this.artistsFontSize = 4;
 
@@ -55,11 +54,6 @@ export class Karaoke_Scene {
         if (!this.ready) {
             await this.setupScene(timedelta);
             return;
-        }
-
-        if (!AUDIO_MANAGER.transitionComplete && this.canCallAudioManager) {
-            AUDIO_MANAGER.update(timedelta).then(() => this.canCallAudioManager = true);
-            this.canCallAudioManager = false;
         }
 
         await this.setActiveLyric();
@@ -126,10 +120,6 @@ export class Karaoke_Scene {
             }
         }
 
-        if (!AUDIO_MANAGER.transitionComplete && this.canCallAudioManager) {
-            AUDIO_MANAGER.update(timedelta).then(() => this.canCallAudioManager = true);
-            this.canCallAudioManager = false;
-        }
         if (AUDIO_MANAGER.ready) this.ready = true;
 
         if (!USER_INTERACTION_SET) {

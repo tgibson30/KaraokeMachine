@@ -14,7 +14,7 @@ const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocket
 const { refreshAuthorizationToken } = require("./Spotify");
 const StageManager = require("./stagemanager");
 
-const config = require('./config.json');
+const config = require('./server_config.json');
 const { fetchLyrics } = require('./lyricsmanager.js');
 const { broadcastToAllClients } = require('./socketUtils.js');
 const { fetchKaraokeTrack } = require('./trackmanager.js');

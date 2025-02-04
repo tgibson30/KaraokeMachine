@@ -2,7 +2,7 @@ FROM node:lts-alpine
 
 COPY ./app /app
 
-COPY ./config.json /app/src
+COPY ./server_config.json /app/src
 
 WORKDIR /app/src
 

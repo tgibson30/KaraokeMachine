@@ -3,7 +3,7 @@ const Docker = require('dockerode');
 const { cachedKaraokeTrackExists, cachedTrackExists, addTrack2TrackCache, markTrackAccompanimentReady, markTrackVocalsReady } = require('./SQL');
 const { findFile } = require('./fileUtils');
 
-const config = require('./config.json');
+const config = require('./server_config.json');
 
 const localStagingDirectory = "/app/tracks/staging";
 const globalStagingDirectory = `${process.env.GLOBAL_ROOT_DIRECTORY}/tracks/staging`;

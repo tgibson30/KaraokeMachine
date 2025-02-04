@@ -215,9 +215,13 @@ async function generateLyricsValidationPrompt(trackName, artist, lyrics) {
 }
 
 async function getCachedLyricsPath(trackId) {
-    return `${localLyricsDirectory}/${trackId}.lrc`
+    return `${localLyricsDirectory}/${trackId}.lrc`;
 }
 
-module.exports = { fetchLyrics, getCachedLyricsPath }
+async function getStagingLyricsPath(trackId) {
+    return `${tracksStagingDirectory}/${trackId}.lrc`;
+}
+
+module.exports = { fetchLyrics, getCachedLyricsPath, getStagingLyricsPath }
 
 buildDockerImage();

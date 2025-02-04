@@ -4,13 +4,7 @@ const fs = require('fs');
 const Docker = require('dockerode');
 const { deleteFile } = require("./fileUtils");
 
-// const https = require("https");
-// const server = https.createServer({
-// 	key: fs.readFileSync('./server.key'),
-// 	cert: fs.readFileSync('./server.cert')
-// }, app);
-
-const config = require('./config.json');
+const config = require('./server_config.json');
 
 const DEV_MODE = process.env.DEV_MODE.toUpperCase().replaceAll('"','') === 'TRUE';
 if(DEV_MODE) {
@@ -59,18 +53,24 @@ app.post("/KMAudioSeparator/upload/:filename", async (req, res) => {
         res.status(200).send(JSON.stringify("File uploaded successfully"));
         console.log("File uploaded", filename);
 
-        try {
-            await processAudio(trackId);
-            await sendAudioFilesToServer(trackId);
-        } catch (err) {
+        processAudio(trackId)
+        .then (() => {
+            sendAudioFilesToServer(trackId)
+            .then(() => {
+                deleteFile(`/app/input/${trackId}.mp3`);
+                deleteFile(`/app/output/${trackId}`);
+            }).catch(err => {
+                console.error(`There was an error sending audio files for trackId '${trackId}'`, err);
+                try {
+                    signalProcessingErrorToServer(trackId);
+                } catch {}
+            });
+        }).catch(err => {
             console.error(`There was an error processing audio files for trackId '${trackId}'`, err);
             try {
-                await signalProcessingErrorToServer(trackId);
-            } catch {} // don't really need to do anything if this fails
-        } finally {
-            deleteFile(`/app/input/${trackId}.mp3`);
-            deleteFile(`/app/output/${trackId}`);
-        }
+                signalProcessingErrorToServer(trackId);
+            } catch {}
+        })
     });
 
     req.on('error', () => {
@@ -118,29 +118,39 @@ async function processAudio(trackId) {
 
 async function sendAudioFilesToServer(trackId) {
     return new Promise(async (resolve, reject) => {
+        const accFilePath = `/app/output/${trackId}/accompaniment.mp3`;
+        const accURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/accompaniment/${trackId}`;
+        
+        const acc_rs = fs.createReadStream(accFilePath);
+        acc_rs.on('error', err => {
+            reject(err);
+        });
+
+        console.log("Sending accompaniment file to server:`", accURL);
         try {
-            const accFilePath = `/app/output/${trackId}/accompaniment.mp3`;
-            const accURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/accompaniment/${trackId}`;
-            
-            console.log(`Sending accompaniment file for trackId '${trackId}' to server:`, accURL);
-            const acc_rs = fs.createReadStream(accFilePath);
-
             await fetch(accURL, {method: "POST", body: acc_rs, duplex: "half"});
-            console.log(`Accompaniment file for trackId '${trackId}' successfully sent to server`);
-
-            const vocFilePath = `/app/output/${trackId}/vocals.mp3`;
-            const vocURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/vocals/${trackId}`;
-            
-            console.log(`Sending vocal file for trackId '${trackId}' to server:`, vocURL);
-            const voc_rs = fs.createReadStream(vocFilePath);
-
-            await fetch(vocURL, {method: "POST", body: voc_rs, duplex: "half"});
-            console.log(`Vocal file for trackId '${trackId}' successfully sent to server`);
-
-            resolve();
-        } catch (err) {
+            console.log("Accompaniment file for successfully sent to server");
+        } catch {
             reject(err);
         }
+
+        const vocFilePath = `/app/output/${trackId}/vocals.mp3`;
+        const vocURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/vocals/${trackId}`;
+        
+        const voc_rs = fs.createReadStream(vocFilePath);
+        voc_rs.on('error', err => {
+            reject(err);
+        });
+        
+        console.log("Sending cocal file to server:`", accURL);
+        try {
+            await fetch(vocURL, {method: "POST", body: voc_rs, duplex: "half"});
+            console.log("Vocal file for trackId successfully sent to server");
+        } catch (err) {
+            reject(err);
+        };
+
+        resolve();
     })
 }
 

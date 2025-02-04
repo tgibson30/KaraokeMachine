@@ -1,5 +1,6 @@
-// TODO: move client ID to elsewhere
-const spotifyAppClientId = "42c6d9837d2e455d9da8a07f97ff3023";
+import json_data from "./spotify_client_id.json" with { type: 'json' };
+const spotifyAppClientId = json_data.spotify_client_id;
+
 const origin = document.location.origin;
 
 export async function authenticateSpotifyUser() {

@@ -49,7 +49,6 @@ export class Lobby_Module {
 
         this.trackId = params.trackId;
         this.trackInfo = undefined;
-        this.canCallAudioManager = true;
 
         this.musicCardPhase = 0;
         this.easeInFunc = (t) => 1 - (1 - t) * (1 - t);
@@ -188,11 +187,6 @@ export class Lobby_Module {
             };
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
             AUDIO_MANAGER.setTrack(this.trackId,"WEB_PLAYER",{fadeTime:6000});
-        }
-
-        if (!AUDIO_MANAGER.transitionComplete && this.canCallAudioManager) {
-            AUDIO_MANAGER.update(timedelta).then(() => this.canCallAudioManager = true);
-            this.canCallAudioManager = false;
         }
 
         if (AUDIO_MANAGER.ready) this.ready = true;
