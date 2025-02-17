@@ -19,7 +19,7 @@ function setupExpress() {
 	});
 
 	app.use('/karaokemachine/callback', (req, res) => {
-		res.sendFile('/app/public/user/index.html');
+		res.sendFile('/app/public/mobile-web-app/dist/index.html');
 	});
 
 	app.use('/KaraokeMachine/tracks', async (req, res) => {
@@ -129,13 +129,23 @@ function setupExpress() {
 		await handleTrackFailed(trackId);
 	});
 
+	app.use('/karaokemachine/old', (req, res) => {
+		res.sendFile('/app/public/user/index_old.html');
+	});
+
 	app.use('/karaokemachine', (req, res) => {
-		res.sendFile('/app/public/user/index.html');
+		res.sendFile('/app/public/mobile-web-app/dist/index.html');
+	});
+
+	app.use('/assets/:file', (req, res) => {
+		const file = req.params.file;
+		res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
 	});
 
 	app.use('/favicon.ico', (req, res) => {
 		res.sendFile('/app/public/shared/favicon.ico');
 	});
+
 }
 
 async function handleTrackReady(trackId) {

@@ -1,5 +1,7 @@
 {
     "listening_port": 25565,
+    "cert_filename": "thebigdonut_ddns_net.pem",
+    "cert_key_filename": "thebigdonut_ddns_net.key",
     "sql_host": "mysql_db",
     "sql_port": 3306,
     "sql_database": "karaoke_db",

@@ -1,20 +1,33 @@
+const config = require('./server_config.json');
+
 const fs = require('fs');
 const { app } = require("./Express");
 const https = require("https");
 const server = https.createServer({
-	key: fs.readFileSync('./server.key'),
-	cert: fs.readFileSync('./server.cert')
+	key: fs.readFileSync(`./${config.cert_key_filename}`),
+	cert: fs.readFileSync(`./${config.cert_filename}`)
 }, app);
 const { Server } = require("socket.io");
-const io = new Server(server);
+
+const DEV_MODE = process.env.DEV_MODE.toUpperCase().replaceAll('"','') === 'TRUE';
+let io
+if(DEV_MODE) {
+	console.log("**** Dev Mode Enabled ****");
+	io = new Server(server, {
+		cors: {
+		  origin: "http://192.168.4.75:5173"
+		}
+	});
+} else {
+	io = new Server(server);
+}
 
 const { setupExpress } = require("./Express");
 const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
-const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus } = require("./SQL");
+const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, SessionMasterExists } = require("./SQL");
 const { refreshAuthorizationToken } = require("./Spotify");
 const StageManager = require("./stagemanager");
 
-const config = require('./server_config.json');
 const { fetchLyrics } = require('./lyricsmanager.js');
 const { broadcastToAllClients } = require('./socketUtils.js');
 const { fetchKaraokeTrack } = require('./trackmanager.js');
@@ -51,19 +64,31 @@ io.on("connection", (socket) => {
 		if (res.clientId && res.sessionToken) {
 			await saveSocketConnectionId(res.clientId, socket.id);
 
-			if (req.clientType === "user") {
-				if (!req.userData?.name) {
-					req.userData.name = "Masked Eagle";
-				}
+			// if (req.clientType === "user") {
+			// 	if (!req.userData?.name) {
+			// 		req.userData.name = "Masked Eagle";
+			// 	}
 				
-				const stageSocketId = await getSocketConnectionId(await getStageClientId(res.sessionToken));
-				io.to(stageSocketId).emit( "UserConnected", {
-					clientId: res.clientId,
-					sessionToken: res.sessionToken,
-					userData: req.userData
-				})
-			}
+			// 	const stageSocketId = await getSocketConnectionId(await getStageClientId(res.sessionToken));
+			// 	io.to(stageSocketId).emit( "UserConnected", {
+			// 		clientId: res.clientId,
+			// 		sessionToken: res.sessionToken,
+			// 		userData: req.userData
+			// 	})
+			// }
 		}
+	});
+
+	socket.on("UserJoined", async (req) => {
+		console.log("User joined request received! Client Id:", req.clientId);
+		const userName = (req.payload?.name)?req.payload?.name:'Unknown';
+		
+		const stageSocketId = await getSocketConnectionId(await getStageClientId(req.sessionToken));
+		io.to(stageSocketId).emit( "UserJoined", {
+			clientId: req.clientId,
+			sessionToken: req.sessionToken,
+			userData: {...req.payload, name: userName}
+		})
 	});
 
 	socket.on("NewSceneRequest", async (req) => {
@@ -177,13 +202,15 @@ async function initializAactiveTokenRefreshIntervals() {
 	const activeSessions = (await getActiveSessions()).map(session => session.sessionToken);
 	for (let sessionToken of activeSessions) {
 		try {
-			const expirationTimeInSeconds = await refreshAuthorizationToken(sessionToken);
+			if(await SessionMasterExists(sessionToken)) {
+				const expirationTimeInSeconds = await refreshAuthorizationToken(sessionToken);
 
-			const intervalId = setInterval(() => {
-				refreshAuthorizationToken(sessionToken);
-			}, expirationTimeInSeconds*1000*0.9);
+				const intervalId = setInterval(() => {
+					refreshAuthorizationToken(sessionToken);
+				}, expirationTimeInSeconds*1000*0.9);
 
-			global.activeTokenRefreshIntervals.push({sessionToken: sessionToken, intervalId: intervalId});
+				global.activeTokenRefreshIntervals.push({sessionToken: sessionToken, intervalId: intervalId});
+			}
 
 		} catch (error) {
 			console.log(error);

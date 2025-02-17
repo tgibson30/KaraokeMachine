@@ -1,8 +1,8 @@
 {
     "dev_mode": true,
-    "primary_color": "9121E1",
-    "secondary_color": "37FF5C",
-    "tertiary_color": "F75C03",
+    "primary_color": "#9121E1",
+    "secondary_color": "#37FF5C",
+    "tertiary_color": "#F75C03",
     "discover_music_duration": 12000,
     "lyrics_font_size": 7
 }

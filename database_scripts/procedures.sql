@@ -322,6 +322,17 @@ BEGIN
    END IF;
 END;
 
+DROP FUNCTION IF EXISTS SessionMasterExists;
+CREATE FUNCTION SessionMasterExists(_sessionToken varchar(4)) RETURNS varchar(5)
+DETERMINISTIC
+BEGIN
+   IF EXISTS (SELECT 1 FROM Sessions WHERE SessionToken = _sessionToken AND MasterClientId IS NOT NULL) THEN
+      RETURN 'true';
+   ELSE
+      RETURN 'false';
+   END IF;
+END;
+
 DROP PROCEDURE IF EXISTS MarkKaraokeTrackRequestsReady;
 CREATE PROCEDURE MarkKaraokeTrackRequestsReady(_trackId varchar(100))
 DETERMINISTIC

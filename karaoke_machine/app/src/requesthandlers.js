@@ -1,24 +1,22 @@
 const StageManager = require('./stagemanager');
 const { fetchKaraokeTrack } = require('./trackmanager');
-const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, markTrackFailed, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists } = require('./SQL');
+const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, markTrackFailed, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists, SessionMasterExists } = require('./SQL');
 const { fetchLyrics } = require('./lyricsmanager');
 const { broadcastToAllClients } = require('./socketUtils');
 
 async function handleInitializeConnectionRequest(req) {
 	let { clientId, sessionToken, clientType } = req;
-	let spotifyWebToken = '';
 
 	const isValidClientId = await checkClientId(clientId, clientType);
 
 	if (isValidClientId) {
 		console.log("An existing client reconnected. clientId: " + clientId);
+
 		if (clientType === 'display') {
 			sessionToken = await retrieveSessionToken(clientId);
 			if (sessionToken === '') {
 				console.log("Unable to reassign display sessionToken. Starting a new session.");
 				sessionToken = await startNewSession();
-			} else {
-				spotifyWebToken = await getSpotifyWebToken(sessionToken);
 			}
 			console.log("Assigned sessionToken: " + sessionToken);
 
@@ -43,7 +41,7 @@ async function handleInitializeConnectionRequest(req) {
 
 		const isValidSessionToken = await checkSessionToken(sessionToken);
 
-		if (sessionToken !== '' && isValidSessionToken) {
+		if (isValidSessionToken) {
 			clientId = await assignClientId(clientType, sessionToken);
 			console.log("Assigned clientId: " + clientId);
 		} else {
@@ -53,7 +51,12 @@ async function handleInitializeConnectionRequest(req) {
 		}
 	}
 
-	return { clientId: clientId, sessionToken: sessionToken, spotifyWebToken: spotifyWebToken };
+	// pass along the web authentication token if we have one for the session already
+	const sessionMasterExists = await SessionMasterExists(sessionToken);
+	let spotifyWebToken = '';
+	if (sessionMasterExists && sessionToken) spotifyWebToken = await getSpotifyWebToken(sessionToken);
+
+	return {clientId: clientId, sessionToken: sessionToken, sessionMasterJoined: sessionMasterExists, spotifyWebToken: spotifyWebToken};
 }
 
 async function prepareServer(sessionToken) {

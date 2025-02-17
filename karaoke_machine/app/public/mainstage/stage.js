@@ -1,5 +1,5 @@
 import { DEBUG_MODE } from "../shared/settings.js";
-import { loadSessionVariables } from "../shared/utilities.js";
+import { loadSessionVariables } from "../shared/sessionVariableUtils.js";
 import { ServerLink } from "./ServerLink.js";
 import { getSceneObj } from "./getSceneObj.js";
 import { LoadingScreen } from "./overlays/LoadingScreen.js";

@@ -1,6 +1,6 @@
-import { loadSessionVariables } from "../shared/utilities.js";
+import { loadSessionVariables } from "../shared/sessionVariableUtils.js";
 import { DEBUG_MODE, BASE_PLAYLIST_ID } from "../shared/settings.js";
-import { setupSocketEvents } from "./SocketIO.js";
+import { setupSocketEvents } from "./SocketIOEvents.js";
 import { getSceneObj } from "./getSceneObj.js";
 
 export class ServerLink {

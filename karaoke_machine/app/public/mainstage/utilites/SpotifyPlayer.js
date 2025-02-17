@@ -1,5 +1,5 @@
 import { DEBUG_MODE, DEFAULT_VOLUME } from "../../shared/settings.js";
-import { asyncDelay } from "./utils.js";
+import { asyncDelay } from "./miscUtils.js";
 
 export class SpotifyPlayer {
     constructor(webToken) {
@@ -117,7 +117,7 @@ export class SpotifyPlayer {
             if (volume > 100) volume = 100;
             volume = Math.floor(volume);
 
-            //if (DEBUG_MODE) console.log(`SpotifyPlayer: Setting volume to ${volume}`);
+            if (DEBUG_MODE) console.log(`SpotifyPlayer: Setting volume to ${volume}`);
 
             const res = await fetch (`https://api.spotify.com/v1/me/player/volume?volume_percent=${volume}`, {
                 method: "PUT",

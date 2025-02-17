@@ -133,8 +133,15 @@ async function cachedLyricsExists(trackId) {
 }
 
 async function setSessionMaster(sessionToken, clientId) {
-	const querystr = `CALL SetSessionMaster('${sessionToken}', '${clientId}')`;
+	const querystr = `CALL SetSessionMaster('${sessionToken}', '${clientId}');`;
 	await sql.execute(querystr);
+}
+
+async function SessionMasterExists(sessionToken) {
+	const querystr = `SELECT SessionMasterExists('${sessionToken}') AS SessionMasterExists;`;
+	const [rows] = await sql.execute(querystr);
+	if (rows[0].SessionMasterExists === "true") return true;
+	else return false;
 }
 
 async function getSessionCurrentModule(sessionToken) {
@@ -294,6 +301,7 @@ module.exports = {
     cachedTrackExists,
 	cachedLyricsExists,
     setSessionMaster,
+	SessionMasterExists,
     getSessionCurrentModule,
     getCachedTrackItem,
     saveSessionCurrentModule,

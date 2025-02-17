@@ -60,7 +60,6 @@ rootElem.appendChild(connectButton);
 
 const startButton = document.createElement("button");
 startButton.innerText = "Start!";
-startButton.disabled = true;
 startButton.addEventListener("click", (e) => {
      server?.sendRequest("StartSession");
  })

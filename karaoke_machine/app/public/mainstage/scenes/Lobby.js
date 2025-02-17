@@ -1,5 +1,6 @@
+import config from "../../shared/client_config.json" with { type: 'json' };
 import { DEBUG_MODE, FONT } from "../../shared/settings.js";
-import { saveSessionVariables } from "../../shared/utilities.js";
+import { saveSessionVariables } from "../../shared/sessionVariableUtils.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { MusicCard } from "../overlays/MusicCard.js";
 import { QRCode } from "../utilites/qrcode.js";
@@ -97,7 +98,10 @@ export class Lobby_Module {
         ctx.fillText("Join at ", -1000, -300 + yOffset);
 
         ctx.font = "3rem " + this.font;
-        ctx.fillText(this.appURLBase, -1000, -210 + yOffset);
+        textWidth = ctx.measureText(this.appURLBase).width;
+        const scaleFactor = Math.min(950/textWidth, 1);
+        ctx.font = (3*scaleFactor) + "rem " + this.font;
+        ctx.fillText(this.appURLBase, -1000, -200 + yOffset);
 
         ctx.font = "4.5rem " + this.font;
         ctx.fillText("and enter the code below", -1000, -80 + yOffset);
@@ -225,7 +229,8 @@ export class Lobby_Module {
     constructor(userData, position) {
         this.userPos = position;
         this.name = (userData.name.length > 6)?userData.name.slice(0,6)+"...":userData.name;
-        this.iconColor = "rgba(255," + Math.floor(255*Math.random()) + "," + Math.floor(255*Math.random());
+        this.iconColor = userData.iconColor;
+        this.ringColor = config.secondary_color;
         this.x = 30 + (this.userPos-1)*170;
         this.tx = this.x;
         this.y = 0;
@@ -237,8 +242,7 @@ export class Lobby_Module {
     update(ctx,delta,opacity,font) {
         ctx.save();
         ctx.translate(this.x,this.y);
-
-        ctx.fillStyle = this.iconColor + "," + opacity + ")";
+        ctx.globalAlpha = opacity;
 
         this.time += delta;
         if (this.bouncefactor > 0) {
@@ -250,12 +254,20 @@ export class Lobby_Module {
         const scale = radius/this.target_radius; // Math.abs prevents negatives from being passed into arc function
 
         ctx.scale(scale,scale);
+
+        ctx.fillStyle = this.ringColor;
         ctx.beginPath();
-        ctx.arc(0,0,this.target_radius,0,2*Math.PI,false);
+        ctx.arc(0,0,this.target_radius+3, 0, 2*Math.PI, false);
         ctx.fill();
         ctx.closePath();
 
-        ctx.fillStyle = "rgba(255, 255, 255, " + opacity + ")";
+        ctx.fillStyle = this.iconColor;
+        ctx.beginPath();
+        ctx.arc(0,0,this.target_radius, 0, 2*Math.PI, false);
+        ctx.fill();
+        ctx.closePath();
+
+        ctx.fillStyle = "#FFFFFF";
 
         ctx.font = "4.5rem " + font;
         let textWidth = ctx.measureText(this.name.charAt(0)).width;

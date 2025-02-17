@@ -49,11 +49,20 @@ export class UserServer {
         let req = {
             clientId: clientId?clientId:"",
             sessionToken: sessionToken, // sessionToken from HTML or manual takes priority over saved var
-            userData: this.userData,
             clientType: this.clientType
         };
 
         this.socket.emit( 'InitializeRequest', req );
+
+        req = {
+            clientId: clientId?clientId:"",
+            sessionToken: sessionToken, // sessionToken from HTML or manual takes priority over saved var
+            clientType: this.clientType,
+            payload: {name: this.userData.name}
+        };
+
+        this.socket.emit( 'UserJoined', req );
+
         if (DEBUG_MODE) console.log("Initialize request sent:", req);
     }
 

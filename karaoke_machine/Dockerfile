@@ -1,12 +1,17 @@
 FROM node:lts-alpine
 
 COPY ./app /app
-COPY ./server.cert /app/src
-COPY ./server.key /app/src
+
+# copy certificate information into the container directory
+COPY ./*.cert /app/src
+COPY ./*.pem /app/src
+COPY ./*.key /app/src
+
+# copy other files needed for runtime
 COPY ./server_config.json /app/src
 COPY ./client_config.json /app/public/shared
-COPY ./spotifyclientid.json /app/src
-COPY ./spotifyclientid.json /app/public/user
+COPY ./spotify_client_id.json /app/src
+COPY ./spotify_client_id.json /app/public/user
 
 WORKDIR /app/src
 

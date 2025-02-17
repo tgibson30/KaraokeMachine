@@ -68,6 +68,7 @@ export class AudioManager {
                         resolve();
 
                     } else if (this.source === "WEB_PLAYER") {
+                        console.log("Audio manager",this.volume)
                         this.player.setVolume(this.volume)
                         .then(() => {
                             if (this.volume <= 0) {
@@ -133,6 +134,7 @@ export class AudioManager {
                             this.player.volume = this.volume;
                             resolve();
                         } else if (this.source === "WEB_PLAYER") {
+                            console.log("Audio manager",this.volume)
                             this.player.setVolume(this.volume)
                             .then(() => {
                                 resolve();
@@ -177,6 +179,7 @@ export class AudioManager {
         } else if (this.source === "WEB_PLAYER") {
             this.player.playTrack(this.targetTrackId, {pos: this.startPos})
             .then(() => {
+                console.log("Audio manager",this.volume)
                 if (!fadeIn) this.player.setVolume(this.volume);
                 this.playing = true;
             }).catch( err => {
