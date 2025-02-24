@@ -24,13 +24,14 @@ if(DEV_MODE) {
 
 const { setupExpress } = require("./Express");
 const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
-const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, SessionMasterExists } = require("./SQL");
+const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, SessionMasterExists, saveUserData, getUserData } = require("./SQL");
 const { refreshAuthorizationToken } = require("./Spotify");
 const StageManager = require("./stagemanager");
 
 const { fetchLyrics } = require('./lyricsmanager.js');
 const { broadcastToAllClients } = require('./socketUtils.js');
 const { fetchKaraokeTrack } = require('./trackmanager.js');
+const { generateRandomColor } = require('./utils/generateRandomColor.js');
 
 global.io = io;
 setupExpress();
@@ -63,32 +64,23 @@ io.on("connection", (socket) => {
 
 		if (res.clientId && res.sessionToken) {
 			await saveSocketConnectionId(res.clientId, socket.id);
-
-			// if (req.clientType === "user") {
-			// 	if (!req.userData?.name) {
-			// 		req.userData.name = "Masked Eagle";
-			// 	}
-				
-			// 	const stageSocketId = await getSocketConnectionId(await getStageClientId(res.sessionToken));
-			// 	io.to(stageSocketId).emit( "UserConnected", {
-			// 		clientId: res.clientId,
-			// 		sessionToken: res.sessionToken,
-			// 		userData: req.userData
-			// 	})
-			// }
 		}
 	});
 
 	socket.on("UserJoined", async (req) => {
 		console.log("User joined request received! Client Id:", req.clientId);
-		const userName = (req.payload?.name)?req.payload?.name:'Unknown';
-		
+		let userName = (req.payload?.name)?req.payload?.name:'Unknown';
+		if (userName.length > 100) userName = userName.substring(0, 99);
+		const iconColor = generateRandomColor();
+
 		const stageSocketId = await getSocketConnectionId(await getStageClientId(req.sessionToken));
 		io.to(stageSocketId).emit( "UserJoined", {
 			clientId: req.clientId,
 			sessionToken: req.sessionToken,
-			userData: {...req.payload, name: userName}
-		})
+			userData: {...req.payload, name: userName, iconColor: iconColor}
+		});
+
+		saveUserData(req.clientId, userName, iconColor);
 	});
 
 	socket.on("NewSceneRequest", async (req) => {
@@ -120,7 +112,7 @@ io.on("connection", (socket) => {
 		stageManager.overrideScene("startup");
 	})
 
-	socket.on("SpotifyWebTokens", async (req) => {
+	socket.on("WebAuthTokens", async (req) => {
 		console.log("Spotify web token received!", req);
 		const tokens = req.payload;
 		await setSpotifyWebToken(req.sessionToken, tokens.access_token);
@@ -168,6 +160,16 @@ io.on("connection", (socket) => {
 		const stageSocketId = await getSocketConnectionId(await getStageClientId(req.sessionToken));
 		io.to(stageSocketId).emit("Stage: DecreaseLyricOffset", {value: req.payload});
 	})
+
+	socket.on("FetchUserData", async (clientId, callback) => {
+		const userData = await getUserData(clientId);
+		const res = {
+			clientId: clientId,
+			name: userData.name,
+			iconColor: userData.iconColor
+		};
+		callback(res);
+	});
 });
 
 async function setupStageManagers() {

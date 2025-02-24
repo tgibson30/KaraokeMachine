@@ -115,7 +115,7 @@ export function setupSocketEvents(socket) {
         if (DEBUG_MODE) console.log("Decreasing lyrics offset. New value:", LYRICS_OFFSET);
     })
 
-    socket.on("SpotifyWebTokenRefresh", async (res) => {
+    socket.on("WebAuthTokenRefresh", async (res) => {
         if (DEBUG_MODE) console.log("Spotify authentication refreshed!");
         SPOTIFY_WEB_TOKEN = res.spotifyWebToken;
         saveSessionVariables({

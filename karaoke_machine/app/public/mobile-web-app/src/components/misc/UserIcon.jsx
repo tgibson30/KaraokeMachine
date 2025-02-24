@@ -1,0 +1,49 @@
+import config from "../../../../shared/client_config.json" with { type: 'json' };
+import { useEffect, useRef } from "react";
+
+export default function UserIcon(params) {
+    const iconSize = params?.size?params.size:20;
+    const name = params.requestorData.name;
+    const iconColor = params.requestorData?.iconColor?params.requestorData.iconColor:config.primary_color;
+
+    const canvasRef = useRef(null)
+
+    const iconStyle = {
+        height:iconSize/2,
+        width:iconSize/2,
+        padding: 0,
+        margin: 0,
+        alignSelf:'center'
+    }
+
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
+        canvas.style.width = iconSize + 'px';
+        canvas.style.height = iconSize + 'px';
+        canvas.width = iconSize * 2;
+        canvas.height = iconSize * 2;
+
+        ctx.save();
+        ctx.translate(iconSize/2, iconSize/2);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, (iconSize/2)-3, 0, 2*Math.PI, false);
+        ctx.fillStyle = iconColor;
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = 'white';
+        const match = /(?<value>\d+\.?\d*)/;
+        ctx.font = ctx.font.replace(match, iconSize/2);
+        const textMetrics = ctx.measureText(name.charAt(0));
+        const textWidth = textMetrics.width;
+        const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
+        ctx.fillText(name.charAt(0), -textWidth/2, 2+textHeight/4);
+        ctx.restore();
+    },[])
+
+    return <div style={iconStyle}>
+        <canvas ref={canvasRef} />
+    </div>
+}

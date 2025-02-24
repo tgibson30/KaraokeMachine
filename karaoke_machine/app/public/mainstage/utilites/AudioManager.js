@@ -7,7 +7,7 @@ export class AudioManager {
         this.targetTrackId = undefined;
         this.targetSource = undefined;
         this.targetVolume = 0;
-        this.fadeTime = undefined;
+        this.fadeTime = 3000;
         this.startPos = undefined;
         this.autoPlay = undefined;
         
@@ -27,10 +27,11 @@ export class AudioManager {
             if (isPlaying) WEB_PLAYER.pause();
         });
 
-        console.log("Audio manager instantiated");
+        if (DEBUG_MODE) console.log("Audio manager instantiated");
     }
 
     async setTrack(trackId, source, params) {
+        if (DEBUG_MODE) console.log(`New track set! Target: trackId '${trackId}' source '${source}'`);
         this.targetTrackId = trackId;
         this.targetVolume = params?.targetVolume?params.targetVolume:1;
         this.startPos = params?.startPos?params.startPos:0;
@@ -68,7 +69,6 @@ export class AudioManager {
                         resolve();
 
                     } else if (this.source === "WEB_PLAYER") {
-                        console.log("Audio manager",this.volume)
                         this.player.setVolume(this.volume)
                         .then(() => {
                             if (this.volume <= 0) {
@@ -85,6 +85,7 @@ export class AudioManager {
                         });
 
                     } else {
+                        if (DEBUG_MODE) console.log("Currently playing audio silenced");
                         this.playing = false;
                         this.currentAudioOut = true;
                         this.source = this.targetSource;
@@ -114,7 +115,7 @@ export class AudioManager {
                                     this.playing = true;
                                     resolve();
                                 }).catch( err => {
-                                    console.log("Unable to play track", err)
+                                    console.error("Unable to play track", err);
                                 });
                             }
                             if (DEBUG_MODE) console.log("Playing track ID: " + this.targetTrackId);
@@ -129,12 +130,10 @@ export class AudioManager {
                     // raise volume to target volume
                     if (this.playing) {
                         this.volume = Math.min(this.volume + (2*this.targetVolume/this.fadeTime)*timedelta, this.targetVolume);
-                        
                         if (this.source === "LOCAL") {
                             this.player.volume = this.volume;
                             resolve();
                         } else if (this.source === "WEB_PLAYER") {
-                            console.log("Audio manager",this.volume)
                             this.player.setVolume(this.volume)
                             .then(() => {
                                 resolve();
@@ -179,7 +178,6 @@ export class AudioManager {
         } else if (this.source === "WEB_PLAYER") {
             this.player.playTrack(this.targetTrackId, {pos: this.startPos})
             .then(() => {
-                console.log("Audio manager",this.volume)
                 if (!fadeIn) this.player.setVolume(this.volume);
                 this.playing = true;
             }).catch( err => {
@@ -198,6 +196,7 @@ export class AudioManager {
         return new Promise(async (resolve) => {
             if (this.source === "WEB_PLAYER") resolve(await this.player.getPlaybackTimeMillis());
             else if (this.source === "LOCAL") resolve(this.player.currentTime * 1000);
+            else resolve();
         })
     }
 
@@ -208,6 +207,8 @@ export class AudioManager {
                 return false;
             } else if (this.source === "LOCAL") {
                 resolve(this.player.currentTime >= this.player.duration);
+            } else {
+                resolve(true);
             }
         })
     }

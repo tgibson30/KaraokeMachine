@@ -18,7 +18,7 @@ export class Error_Module {
         this.errMsg = params.errMsg;
     }
 
-    update(timestamp,timedelta) {
+    async update(timestamp,timedelta) {
         let ctx = this.ctx;
         
         if (this.opacity < 1 && this.fadein) this.opacity += timedelta/900;

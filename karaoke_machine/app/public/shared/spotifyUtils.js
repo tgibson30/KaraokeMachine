@@ -1,4 +1,5 @@
-import json_data from "../spotify_client_id.json" with { type: 'json' };
+import config from "./client_config.json" with { type: 'json' };
+import json_data from "./spotify_client_id.json" with { type: 'json' };
 const spotifyAppClientId = json_data.spotify_client_id;
 
 const origin = document.location.origin;
@@ -73,4 +74,54 @@ export async function getTokens(clientId, code) {
 
     const tokens = await result.json();
     return tokens;
+}
+
+export async function getTrackInfo(trackId, webAuthToken) {
+    const res = await fetch (`https://api.spotify.com/v1/tracks/${trackId}`, {
+        method: "GET",
+        headers: {
+            'Authorization': `Bearer ${webAuthToken}`
+        }
+    })
+    if (res.status === 200) {
+        return await res.json();
+    }
+    return undefined;
+}
+
+export async function queryTracks(searchText, webAuthToken) {
+    const query = encodeURIComponent(searchText);
+
+    const res = await fetch (`https://api.spotify.com/v1/search?q=${query}&type=track`, {
+        method: "GET",
+        headers: {
+            'Authorization': `Bearer ${webAuthToken}`
+        }
+    })
+    if (res.status === 200) {
+        const searchResults = await res.json();
+        return searchResults.tracks.items;
+    } else {
+        const err = await res.json();
+        if (config.dev_mode) console.log("There was an error searching for tracks", err);
+        return [];
+    }
+}
+
+export function getArtistsFromMetadata(trackMetadata, delimiter) {
+    const delim = delimiter?delimiter:" "
+
+    const artists = trackMetadata.artists.reduce((accumulator, curArtistObj) => {
+        if (!accumulator) return curArtistObj.name;
+        else return accumulator + delim + curArtistObj.name;
+    }, "");
+    return artists;
+}
+
+export function getTitleFromMetadata(trackMetadata) {
+    return trackMetadata.name;
+}
+
+export function getAlbumArtURLFromMetadata(trackMetadata) {
+    return trackMetadata.album.images[0].url;
 }

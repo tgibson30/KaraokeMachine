@@ -18,6 +18,8 @@ DROP TABLE IF EXISTS Clients;
 CREATE TABLE Clients (
     ClientKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
     ClientId varchar(20),
+    Name varchar(100),
+    IconColor varchar(20),
     ClientType varchar(20),
     SessionKey int,
     SocketConnectionId  varchar(20),
@@ -46,7 +48,8 @@ CREATE TABLE KaraokeTrackRequests (
 
 DROP VIEW IF EXISTS KaraokeQueue;
 CREATE VIEW KaraokeQueue AS
-SELECT ses.SessionToken AS SessionToken,
+SELECT req.RequestKey AS RequestKey,
+ses.SessionToken AS SessionToken,
 cli.ClientId AS ClientId,
 req.RequestedTrackId AS TrackId,
 req.Status AS Status

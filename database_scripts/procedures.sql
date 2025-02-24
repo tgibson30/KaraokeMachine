@@ -534,3 +534,16 @@ BEGIN
 
    RETURN _clientId;
 END;
+
+DROP PROCEDURE IF EXISTS SaveUserData;
+CREATE PROCEDURE SaveUserData(_clientId varchar(20), _name varchar(100), _iconColor varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _clientKey int;
+   SELECT ClientKey INTO _clientKey FROM Clients WHERE ClientId = _clientId;
+
+   UPDATE Clients
+   SET Name = _name,
+   IconColor = _iconColor
+   WHERE ClientKey = _clientKey;
+END;

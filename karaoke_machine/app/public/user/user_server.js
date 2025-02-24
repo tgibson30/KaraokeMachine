@@ -132,7 +132,7 @@ export class UserServer {
         }
         this.socket.emit(requestType, req);
         if (DEBUG_MODE) {
-            if (requestType === "SpotifyWebTokens") console.log("Request sent:", requestType, "[Private]");
+            if (requestType === "WebAuthTokens") console.log("Request sent:", requestType, "[Private]");
             else console.log("Request sent:", requestType, req);
         }
     }

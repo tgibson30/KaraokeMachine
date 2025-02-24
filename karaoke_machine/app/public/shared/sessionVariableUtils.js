@@ -12,7 +12,14 @@ export function loadSessionVariables() {
     return sessionVars;
 }
 
-export function clearSessionVariables() {
+export function clearSessionVariables(key) {
+    const keys = Object.keys(sessionStorage);
+    for (let currentKey of keys) {
+        if (currentKey === key) sessionStorage.removeItem(currentKey);
+    }
+}
+
+export function clearAllSessionVariables() {
     const keys = Object.keys(sessionStorage);
     for (let key of keys) {
         sessionStorage.removeItem(key);

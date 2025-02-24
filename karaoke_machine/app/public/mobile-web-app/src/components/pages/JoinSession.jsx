@@ -1,8 +1,8 @@
 
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Button, Form } from 'react-bootstrap';
-import ServerContext from '../contexts/ServerContext';
-import GlobalVariablesContext from '../contexts/GlobalVariablesContext';
+import ServerContext from '../../contexts/ServerContext';
+import GlobalVariablesContext from '../../contexts/GlobalVariablesContext';
 
 export default function JoinSession({savedClientId, connAttempt}) {
     const fieldRefs = [useRef(), useRef(), useRef(), useRef()];

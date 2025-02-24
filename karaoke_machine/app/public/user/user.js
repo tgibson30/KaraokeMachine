@@ -159,7 +159,7 @@ if (sessionVars.clientId && sessionVars.sessionToken) { // if we already have a 
         const tokens = await getSpotifyWebToken();
         if (tokens?.access_token && tokens?.refresh_token) {
             if (DEBUG_MODE) console.log("Spotify web token successfully generated and sent to server");
-            server.sendRequest("SpotifyWebTokens",tokens);
+            server.sendRequest("WebAuthTokens",tokens);
         } else {
             if (DEBUG_MODE) console.log("There was an issue generating the web token");
         }

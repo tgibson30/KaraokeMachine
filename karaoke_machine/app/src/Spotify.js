@@ -5,6 +5,7 @@ const secrets = require('/run/secrets/km_secrets.json');
 const spotifyAppClientSecret = secrets.spotify_client_secret;
 
 const spotifyData = require('./spotify_client_id.json');
+const { broadcastToAllClients } = require('./socketUtils');
 const spotifyAppClientId = spotifyData.spotify_client_id;
 
 async function fetchSpotifyMetadata(trackId, authorizationToken) {
@@ -148,10 +149,12 @@ async function refreshAuthorizationToken(sessionToken) {
             await setSpotifyRefreshToken(sessionToken, new_refresh_token);
             console.log(`Token refresh for session ${sessionToken} successful!`);
 
-            const stageSocketId = await getSocketConnectionId(await getStageClientId(sessionToken));
-            global.io.to(stageSocketId).emit("SpotifyWebTokenRefresh", {
-                spotifyWebToken: access_token
-            });
+            // const stageSocketId = await getSocketConnectionId(await getStageClientId(sessionToken));
+            // global.io.to(stageSocketId).emit("WebAuthTokenRefresh", {
+            //     spotifyWebToken: access_token
+            // });
+
+            broadcastToAllClients(sessionToken, "WebAuthTokenRefresh", {spotifyWebToken: access_token});
 
             resolve(body.expires_in);
         } else {

@@ -1,9 +1,9 @@
 
 import React, { useContext, useState } from 'react';
 import { Button, Form } from 'react-bootstrap';
-import GlobalVariablesContext from '../contexts/GlobalVariablesContext';
-import ServerContext from '../contexts/ServerContext';
-import { saveSessionVariables } from '../../../shared/sessionVariableUtils';
+import GlobalVariablesContext from '../../contexts/GlobalVariablesContext';
+import ServerContext from '../../contexts/ServerContext';
+import { saveSessionVariables } from '../../../../shared/sessionVariableUtils';
 
 export default function GetUserInfo({joinSession}) {
     const [config] = useContext(GlobalVariablesContext);

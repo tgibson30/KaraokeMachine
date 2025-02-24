@@ -1,6 +1,6 @@
 const StageManager = require('./stagemanager');
 const { fetchKaraokeTrack } = require('./trackmanager');
-const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, markTrackFailed, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists, SessionMasterExists } = require('./SQL');
+const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, markTrackFailed, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists, SessionMasterExists, getSessionMasterId } = require('./SQL');
 const { fetchLyrics } = require('./lyricsmanager');
 const { broadcastToAllClients } = require('./socketUtils');
 
@@ -51,12 +51,16 @@ async function handleInitializeConnectionRequest(req) {
 		}
 	}
 
-	// pass along the web authentication token if we have one for the session already
-	const sessionMasterExists = await SessionMasterExists(sessionToken);
+	// pass along the web authentication token (if we have one for the session already) and karaoke queue
+	const sessionMasterId = await getSessionMasterId(sessionToken);
 	let spotifyWebToken = '';
-	if (sessionMasterExists && sessionToken) spotifyWebToken = await getSpotifyWebToken(sessionToken);
-
-	return {clientId: clientId, sessionToken: sessionToken, sessionMasterJoined: sessionMasterExists, spotifyWebToken: spotifyWebToken};
+	let karaokeQueue = [];
+	if (sessionMasterId && sessionToken) {
+		spotifyWebToken = await getSpotifyWebToken(sessionToken);
+		karaokeQueue = await getKaraokeQueue(sessionToken);
+	}
+	
+	return {clientId: clientId, sessionToken: sessionToken, sessionMasterId: sessionMasterId, spotifyWebToken: spotifyWebToken, karaokeQueue: karaokeQueue};
 }
 
 async function prepareServer(sessionToken) {

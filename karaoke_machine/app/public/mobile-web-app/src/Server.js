@@ -10,6 +10,8 @@ export class Server {
         this.errFlag = false;
         this.errMsg = '';
         this.connectionStatusCallback = connectionStatusCallback;
+        this.webAuthToken = '';
+        this.karaokeQueueTemp = [];
 
         this.socket = undefined;
         if (config.dev_mode) this.socket = io("https://thebigdonut.ddns.net:25565");
@@ -18,13 +20,20 @@ export class Server {
         this.socket.on('InitializeResponse', (res) => {        
             if (config.dev_mode) console.log("Initialize response received!", res);
 
-            saveSessionVariables({sessionMasterJoined: res.sessionMasterJoined});
-    
+            this.webAuthToken = res.spotifyWebToken; // do not save this to session storage
+            saveSessionVariables({karaokeQueue: res.karaokeQueue});
+
             if (res.clientId && res.sessionToken) {
                 this.setConnectionStatus(true, res.sessionToken, res.clientId);
+                saveSessionVariables({sessionMasterId: res.sessionMasterId});
             } else {
                 this.setConnectionStatus(false, '', '');
             }
+        });
+
+        this.socket.on("WebAuthTokenRefresh", async (res) => {
+            if (config.dev_mode) console.log("Web authentication refreshed!");
+            this.webAuthToken = res.spotifyWebToken;
         });
 
         this.socket.on("ClientCredentials", (callback) => {
@@ -60,9 +69,17 @@ export class Server {
         }
         this.socket.emit(requestType, req);
         if (config.dev_mode) {
-            if (requestType === "SpotifyWebTokens") console.log("Request sent:", requestType, "[Private]");
+            if (requestType === "WebAuthTokens") console.log("Request sent:", requestType, "[Private]");
             else console.log("Request sent:", requestType, req);
         }
+    }
+
+    requestUserData(clientId) {
+        return new Promise(async (resolve) => {
+            this.socket.emit("FetchUserData", clientId, (res) => {
+                resolve(res);
+            });
+        });
     }
 
     setConnectionStatus(status, sessionToken, clientId) {
@@ -92,9 +109,12 @@ export class Server {
         this.socket.on('NewScene', function (res) {
             if (config.dev_mode) console.log("New scene response received!", res);
         });
-    
+    }
+
+    setupKaraokeQueueEvent(callback) {
         this.socket.on('KarokeQueueUpdate', res => {
-            if (globalVars.devMode) console.log("Update to karaoke queue detected!", res);
+            if (config.dev_mode) console.log("Update to karaoke queue detected!", res);
+            callback(res);
         });
     }
 };

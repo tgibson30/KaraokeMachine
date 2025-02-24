@@ -142,6 +142,8 @@ export class DiscoverNewMusic_Module {
         }
 
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha*0.07 + ")";
+        ctx.strokeStyle = "rgba(255, 255, 255, " + alpha*0.07 + ")";
+        ctx.lineWidth = 15;
         const textMetrics = ctx.measureText(this.titleScrollText);
         const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
         const numRows = (this.screenHeight/textHeight) + 1;
@@ -152,7 +154,7 @@ export class DiscoverNewMusic_Module {
                 ctx.fillText(this.titleScrollText,this.titleScrollXPos,(((this.screenHeight/numRows)*i)-this.screenHeight/2 )+ textHeight/2);
                 line = "ARTIST"
             } else if (line === "ARTIST") {
-                ctx.fillText(this.artistScrollText,this.artistScrollXPos,(((this.screenHeight/numRows)*i)-this.screenHeight/2) + textHeight/2);
+                ctx.strokeText(this.artistScrollText,this.artistScrollXPos,(((this.screenHeight/numRows)*i)-this.screenHeight/2) + textHeight/2);
                 line = "TITLE"
             }
         }

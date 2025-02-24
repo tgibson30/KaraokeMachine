@@ -12,16 +12,21 @@ function  handleClick() {
 }
 window.addEventListener("click", handleClick); // Chrome gets mad if we try to play stuff without the user clicking on something first
 
-// canvas set up 
-const displayWidth = window.innerWidth;
-const displayHeight = window.innerHeight;
 const canvas = document.getElementById("root");
-canvas.style.width = displayWidth + 'px';
-canvas.style.height = displayHeight + 'px';
-const scale = 2;
-canvas.width = displayWidth * scale;
-canvas.height = displayHeight * scale;
 const ctx = canvas.getContext("2d");
+
+// canvas set up 
+function handleWindowResize() {
+    const displayWidth = window.innerWidth;
+    const displayHeight = window.innerHeight;
+    canvas.style.width = displayWidth + 'px';
+    canvas.style.height = displayHeight + 'px';
+    const scale = 2;
+    canvas.width = displayWidth * scale;
+    canvas.height = displayHeight * scale;
+}
+handleWindowResize();
+window.addEventListener("resize", handleWindowResize);
 
 let initializePending = true;
 let updateModuleFlag = false;
@@ -39,6 +44,7 @@ let lasttime = undefined;
 let timedelta = undefined;
 let lastTimeScenePlayed = undefined;
 let canCallAudioManager = true;
+let canUpdateNowPlaying = true;
 
 async function loop (timestamp) {
     if (!lasttime) lasttime = timestamp;
@@ -55,7 +61,11 @@ async function loop (timestamp) {
 
     if (nowPlaying) {
         if ( !nowPlaying.sceneComplete ) {
-                await nowPlaying.update(timestamp, timedelta);
+                //await nowPlaying.update(timestamp, timedelta);
+                if (canUpdateNowPlaying) {
+                    nowPlaying.update(timestamp, timedelta).then(() => canUpdateNowPlaying = true);
+                    canUpdateNowPlaying = false;
+                }
             try {
                 //await nowPlaying.update(timestamp, timedelta)
             } catch (error) {
@@ -121,8 +131,9 @@ async function loop (timestamp) {
         }
     }
 
-    if (continueLoop) window.requestAnimationFrame(loop);
-    else {
+    if (continueLoop) {
+        window.requestAnimationFrame(loop);
+    } else {
         if (DEBUG_MODE) console.log("End of code reached");
     };
 

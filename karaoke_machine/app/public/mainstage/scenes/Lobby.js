@@ -13,32 +13,11 @@ export class Lobby_Module {
         RUNSESSION = false;
         saveSessionVariables({RUNSESSION: RUNSESSION});
 
-        this.appURLBase = document.location.origin+'/karaokemachine';
-
-        const sessionToken = params.sessionToken;
-        const qrcodepayload = this.appURLBase + "/qrcode/sessionToken/" + sessionToken;
-        if (DEBUG_MODE) console.log(`Lobby key: ${sessionToken}, QR Code Payload: ${qrcodepayload}`);
-        
         this.ctx = params.ctx;
-        this.screenWidth = this.ctx.canvas.width;
-        this.screenHeight = this.ctx.canvas.height;
-        this.QRCodePositionX = this.screenWidth/2 + 190;
-        this.QRCodePositionY = this.screenHeight/2 - 180;
-        this.QRCodeSize = 600;
-
-        this.QRCode = new QRCode(this.ctx,
-        {text: qrcodepayload,
-        x: this.QRCodePositionX,
-        y: this.QRCodePositionY,
-        width: this.QRCodeSize,
-        height: this.QRCodeSize,
-        colorDark : "#000000",
-        colorLight : "#FFFFFF",
-        });
-
+        this.appURLBase = document.location.origin+'/karaokemachine';
+        this.sessionToken = params.sessionToken;
         this.displayedUserClientIdList = [];
         this.displayedUserObjectList = [];
-        this.sessionToken = sessionToken;
         this.finalizeScene = false;
         this.sceneComplete = false;
         this.font = FONT;
@@ -47,25 +26,45 @@ export class Lobby_Module {
         this.opacity = 0;
         this.lastCheckTime;
         this.endbuffertime = 3000;
-
         this.trackId = params.trackId;
         this.trackInfo = undefined;
-
         this.musicCardPhase = 0;
         this.easeInFunc = (t) => 1 - (1 - t) * (1 - t);
         this.easeOutFunc = (t) => 1 - (1 - t) * (1 - t);//t * t * t;
+
+        this.QRCodeSize = 600;
+        this.qrcodepayload = this.appURLBase + "/qrcode/sessionToken/" + this.sessionToken;
+        if (DEBUG_MODE) console.log(`Lobby key: ${this.sessionToken}, QR Code Payload: ${this.qrcodepayload}`);
+        this.setupQRCode();
+        window.addEventListener("resize", () => this.setupQRCode());
+    }
+
+    setupQRCode() {
+        this.QRCode = new QRCode(this.ctx,
+        {
+            text: this.qrcodepayload,
+            x: this.ctx.canvas.width/2 + 190,
+            y: this.ctx.canvas.height/2 - 180,
+            width: this.QRCodeSize,
+            height: this.QRCodeSize,
+            colorDark : "#000000",
+            colorLight : "#FFFFFF"
+        });
     }
 
     drawScreen(ctx, alpha, timedelta) {
-        ctx.clearRect(0,0,this.screenWidth,this.screenHeight);
+        const screenWidth = this.ctx.canvas.width;
+        const screenHeight = this.ctx.canvas.height;
+
+        ctx.clearRect(0,0,screenWidth,screenHeight);
 
         const xOffset = 0;
         const yOffset = 0;
-        const divWidth = this.screenWidth - xOffset
+        const divWidth = screenWidth - xOffset
         const divHeight = 500;
         let textWidth;
         ctx.save();
-        //ctx.translate(-this.screenWidth/2, -this.screenHeight/2); // undo the original transformation really quick
+        //ctx.translate(-screenWidth/2, -screenHeight/2); // undo the original transformation really quick
         ctx.translate(divWidth/2 + xOffset, divHeight/2 + 0);
         const gradient = ctx.createLinearGradient(0, -divHeight, 0, divHeight);
 
@@ -91,7 +90,7 @@ export class Lobby_Module {
 
         // draw the rest of the join screen
         ctx.save();
-        ctx.translate(this.screenWidth/2, this.screenHeight/2);
+        ctx.translate(screenWidth/2, screenHeight/2);
 
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")"; 
         ctx.font = "4.5rem " + this.font;
@@ -113,8 +112,8 @@ export class Lobby_Module {
         ctx.font = "4.5rem " + this.font;
         ctx.fillText("Scan the code below", 150, -300 + yOffset);
 
-        let startpos = this.screenHeight/4;
-        let divlength = 2.2 * this.screenHeight/4;
+        let startpos = screenHeight/4;
+        let divlength = 2.2 * screenHeight/4;
         ctx.fillRect(-2, -startpos + yOffset, 4, divlength);
         
         ctx.fillStyle = "black";
@@ -136,7 +135,7 @@ export class Lobby_Module {
         } else {
             musicCardY = 550;
         }
-        MusicCard(ctx, this.trackInfo, -1050, musicCardY, this.musicCardPhase);
+        MusicCard(ctx, this.trackInfo, -screenWidth/2 + 50, musicCardY, this.musicCardPhase);
 
         this.updateUserIcons(ctx, timedelta, alpha);
 
@@ -179,6 +178,8 @@ export class Lobby_Module {
 
     async update(timestamp, timedelta) {
         const ctx = this.ctx;
+        const screenWidth = this.ctx.canvas.width;
+        const screenHeight = this.ctx.canvas.height;
 
         if (!this.trackInfo) {
             const trackResp = await getTrackInfo(this.trackId);
@@ -211,7 +212,7 @@ export class Lobby_Module {
             this.checkForNewUsers(timestamp);
         } else if (!USER_INTERACTION_SET) {
             ctx.save();
-            ctx.translate(this.screenWidth/2, this.screenHeight/2);
+            ctx.translate(screenWidth/2, screenHeight/2);
             ClickToStart_Overlay(ctx, 1);
             ctx.restore();
         }
@@ -219,7 +220,10 @@ export class Lobby_Module {
         if (this.finalizeScene == true) {
             if (this.endbuffertime <= 0) {
                 if (this.fadeout == false) this.fadeout = true;
-                if (this.opacity <= 0) this.sceneComplete = true;
+                if (this.opacity <= 0) {
+                    window.removeEventListener("resize", this.setupQRCode);
+                    this.sceneComplete = true;
+                }
             } else this.endbuffertime -= timedelta;
         }
     }

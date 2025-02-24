@@ -1,19 +1,17 @@
 
 import React, { useContext, useEffect, useState } from 'react';
 import { Button, Form } from 'react-bootstrap';
-import GlobalVariablesContext from '../contexts/GlobalVariablesContext';
-import ServerContext from '../contexts/ServerContext';
+import GlobalVariablesContext from '../../contexts/GlobalVariablesContext';
+import ServerContext from '../../contexts/ServerContext';
 
-export default function KaraokeQueue() {
+export default function SessionMasterControls() {
     const [config] = useContext(GlobalVariablesContext);
     const [server] = useContext(ServerContext);
-
-    const [name, setName] = useState('');
-
+    
     return <>
         <div style={parent}>
             <div style={container}>
-                <h1 style={title}>Karaoke Queue</h1>
+                <h1 style={title}>Master Controls</h1>
             </div>
         </div>
     </>

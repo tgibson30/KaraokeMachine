@@ -144,6 +144,12 @@ async function SessionMasterExists(sessionToken) {
 	else return false;
 }
 
+async function getSessionMasterId(sessionToken) {
+	const querystr = `SELECT MasterClientId AS masterClientId FROM Sessions WHERE SessionToken = '${sessionToken}';`;
+	const [rows] = await sql.execute(querystr);
+	return rows[0]?rows[0]["masterClientId"]:null;
+}
+
 async function getSessionCurrentModule(sessionToken) {
 	const querystr = `SELECT CurrentModule FROM Sessions WHERE SessionToken = '${sessionToken}';`;
 	const [rows] = await sql.execute(querystr);
@@ -195,7 +201,7 @@ async function addTrack2KaraokeQueue(trackId, sessionToken, clientId) {
 }
 
 async function getKaraokeQueue(sessionToken) {
-	querystr = `SELECT ClientId AS clientId, TrackId AS trackId, Status AS status FROM KaraokeQueue WHERE SessionToken = '${sessionToken}';`;
+	querystr = `SELECT RequestKey As requestKey, ClientId AS clientId, TrackId AS trackId, Status AS status FROM KaraokeQueue WHERE SessionToken = '${sessionToken}';`;
 	const [rows] = await sql.execute(querystr);
 	return rows;
 }
@@ -280,6 +286,17 @@ async function getRequestingSessions(trackId) {
 	return sessionTokens;
 }
 
+async function saveUserData(clientId, name, iconColor) {
+	querystr = `CALL SaveUserData('${clientId}','${name}','${iconColor}');`;
+	await sql.execute(querystr);
+}
+
+async function getUserData(clientId) {
+	querystr = `SELECT Name AS name, IconColor AS iconColor, SocketConnectionId AS socketConnectionId FROM Clients WHERE ClientId = '${clientId}';`;
+	const [rows] = await sql.execute(querystr);
+	return rows;
+}
+
 module.exports = {
 	addTrack2TrackCache,
 	addTrack2KaraokeQueue,
@@ -302,6 +319,7 @@ module.exports = {
 	cachedLyricsExists,
     setSessionMaster,
 	SessionMasterExists,
+	getSessionMasterId,
     getSessionCurrentModule,
     getCachedTrackItem,
     saveSessionCurrentModule,
@@ -322,5 +340,7 @@ module.exports = {
 	updateSessionStatus,
 	getRequestingSessions,
 	getNextRequestedKaraokeTrack2Process,
-	advanceKaraokeTrackRequestStatus
+	advanceKaraokeTrackRequestStatus,
+	saveUserData,
+	getUserData
 };

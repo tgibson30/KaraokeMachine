@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Server } from './Server';
-import config from "../../shared/client_config.json" with { type: 'json' };
-import GlobalVariablesContext from './contexts/GlobalVariablesContext';
-import { loadSessionVariables, saveSessionVariables } from '../../shared/sessionVariableUtils';
-import { getSessionTokenFromHTML } from './utils/getSessionTokenFromHTML';
+import { Server } from '../../Server';
+import config from "../../../../shared/client_config.json" with { type: 'json' };
+import GlobalVariablesContext from '../../contexts/GlobalVariablesContext';
+import { loadSessionVariables } from '../../../../shared/sessionVariableUtils';
+import { getSessionTokenFromHTML } from '../../utils/getSessionTokenFromHTML';
 import KaraokeMachine from './KaraokeMachine';
-import JoinSession from './components/JoinSession';
-import ServerContext from './contexts/ServerContext';
+import JoinSession from '../pages/JoinSession';
+import ServerContext from '../../contexts/ServerContext';
 
 function App() {
     const globalVars = {...config};

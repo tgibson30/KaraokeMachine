@@ -1,3 +1,5 @@
+// TODO: DELETE THIS FILE
+
 export function saveSessionVariables(varObj) {
     for (const attr in varObj) {
         sessionStorage.setItem(attr,JSON.stringify(varObj[attr]));

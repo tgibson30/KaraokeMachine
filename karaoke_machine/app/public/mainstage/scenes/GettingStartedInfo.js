@@ -38,7 +38,7 @@ export class GettingStartedInfo_Module {
         this.easeInFunc = x => 1 - (1 - x) * (1 - x);
     }
 
-    update(timestamp,timedelta) {
+    async update(timestamp,timedelta) {
         //this.time += timedelta;
         let ctx = this.ctx;
         

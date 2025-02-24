@@ -11,7 +11,7 @@ COPY ./*.key /app/src
 COPY ./server_config.json /app/src
 COPY ./client_config.json /app/public/shared
 COPY ./spotify_client_id.json /app/src
-COPY ./spotify_client_id.json /app/public/user
+COPY ./spotify_client_id.json /app/public/shared
 
 WORKDIR /app/src
 

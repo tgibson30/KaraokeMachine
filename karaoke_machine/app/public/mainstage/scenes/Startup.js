@@ -183,7 +183,7 @@ export class Startup_Module {
         return STAGE_MASTER_JOINED && USER_INTERACTION_SET && SERVER_READY && WEB_PLAYER_READY;
     }
 
-    update(timestamp, timedelta) {
+    async update(timestamp, timedelta) {
         ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         ctx.save();
 
