@@ -2,10 +2,11 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import GlobalVariablesContext from '../../contexts/GlobalVariablesContext';
 import ServerContext from '../../contexts/ServerContext';
 import KaraokeQueueContext from '../../contexts/KaraokeQueueContext';
-import { Button, Form } from 'react-bootstrap';
-import { queryTracks } from '../../../../shared/spotifyUtils';
+import { Button, Card, Form } from 'react-bootstrap';
+import { getArtistsFromMetadata, getTitleFromMetadata, getTrackIdFromMetadata, queryTracks } from '../../../../shared/spotifyUtils';
 import { Icon } from "@iconify/react";
 import SongSearchResultsListItem from '../misc/SongSearchResultsListItem';
+import SongSelectionOverlay from '../misc/SongSelectionOverlay';
 
 export default function AddSong() {
     const [config] = useContext(GlobalVariablesContext);
@@ -17,6 +18,7 @@ export default function AddSong() {
     const [clearButtonVisible, showClearButton] = useState(false);
     const searchInputRef = useRef();
     const [searchActive, setSearchActive] = useState(false);
+    const [selectedSong, setSelectedSong] = useState(undefined);
 
     let intervalId = 0;
     let oldSearchText = '';
@@ -66,15 +68,16 @@ export default function AddSong() {
         padding: 0,
         color: 'grey',
         height: 0,
-        width: 0,
-        justifySelf: 'end'
+        width: '90%',
+        maxWidth: '400px',
+        alignSelf: 'end'
     }
 
     const clearButtonStyle = {
         background: 'none',
         border: 'none',
         position: 'relative',
-        top: -35, right: 35
+        top: -35, right: '-55%'
     }
 
     const resultsContainerStyle = {
@@ -101,21 +104,23 @@ export default function AddSong() {
         }
     }
 
-    function handleSubmit() {
-
+    function handleSubmit(event) {
+        event.preventDefault();
     }
 
     function runSearch() {
         const newSearchText = searchInputRef.current.value;
 
         if (oldSearchText !== newSearchText && newSearchText.length >= minSearchLength && !searchActive) {
-            if (config.dev_mode) console.log("Searching for tracks. Search term:", newSearchText)
+            if (config.dev_mode) console.log("Searching for tracks. Search term:", newSearchText);
             setSearchActive(true);
             queryTracks(newSearchText, server.webAuthToken)
             .then((results) => {
-                setSearchResults(results);
-                showSearchResults(true);
-                setSearchActive(false);
+                if (searchInputRef.current.value.length > 0) { // handles the case where the user hits the clear button before fetch completes
+                    setSearchResults(results);
+                    showSearchResults(true);
+                    setSearchActive(false);
+                }
             })
             oldSearchText = newSearchText;
         } else {
@@ -141,8 +146,14 @@ export default function AddSong() {
 
     }
 
-    function handleAddTrackToQueue(trackMetadata) {
+    function confirmSongSelection() {
+        server.sendRequest("QueueKaraokeTrack", getTrackIdFromMetadata(selectedSong));
+        if (config.dev_mode) console.log(`Track added to queue! ${getTitleFromMetadata(selectedSong)} by ${getArtistsFromMetadata(selectedSong)} (trackId ${getTrackIdFromMetadata(selectedSong)})`);
+        setSelectedSong(undefined);
+    }
 
+    function cancelSongSelection() {
+        setSelectedSong(undefined);
     }
 
     function SvgSpinners3DotsBounce() {
@@ -153,7 +164,7 @@ export default function AddSong() {
         <h1 style={titleStyle}>Add Song to Queue</h1>
         <div style={parentStyle}>
             <Form  onSubmit={handleSubmit} style={formStyle}>
-                <Form.Control ref={searchInputRef} placeholder="What should we sing next?" onChange={handleLiveSearch}></Form.Control>
+                <Form.Control ref={searchInputRef} placeholder="What should we sing next?" onChange={handleLiveSearch} disabled={selectedSong?true:false}></Form.Control>
                 {clearButtonVisible?<div style={clearButtonContainerStyle}><Button style={clearButtonStyle} size="sm" onClick={clearSearch}><Icon style={{color: 'grey'}} icon="iconamoon:close" width="20" height="20" /></Button></div>:<></>}
             </Form>
             {searchActive?
@@ -161,7 +172,7 @@ export default function AddSong() {
                 :searchResultsVisible?
                     searchResults.length > 0?
                         <div style={resultsContainerStyle}>
-                            {searchResults.map((result) => <SongSearchResultsListItem key={result.id} trackMetadata={result} callback={handleAddTrackToQueue}/>)}
+                            {searchResults.map((result) => <SongSearchResultsListItem key={result.id} trackMetadata={result} selectSong={setSelectedSong}/>)}
                             <div style={{height: 60}}></div>
                         </div>
                         :<p>No results found</p>
@@ -173,6 +184,7 @@ export default function AddSong() {
                         </div>
                     </div>
             }
+            {selectedSong?<SongSelectionOverlay trackMetadata={selectedSong} confirmSongSelection={confirmSongSelection} cancelSongSelection={cancelSongSelection} />:<></>}
         </div>
     </>
 }

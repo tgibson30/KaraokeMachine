@@ -118,6 +118,10 @@ export function getArtistsFromMetadata(trackMetadata, delimiter) {
     return artists;
 }
 
+export function getTrackIdFromMetadata(trackMetadata) {
+    return trackMetadata.id;
+}
+
 export function getTitleFromMetadata(trackMetadata) {
     return trackMetadata.name;
 }

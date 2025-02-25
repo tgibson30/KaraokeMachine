@@ -2,7 +2,7 @@ import { Button, Card, Container, Placeholder } from "react-bootstrap";
 import { getAlbumArtURLFromMetadata, getArtistsFromMetadata, getTitleFromMetadata, getTrackInfo } from "../../../../shared/spotifyUtils";
 import defaultImage from "../../assets/music_note.svg";
 
-export default function SongSearchResultsListItem({trackMetadata}) {
+export default function SongSearchResultsListItem({trackMetadata, selectSong}) {
 
     const defaultImageStyle = {
         height: 40,
@@ -72,7 +72,7 @@ export default function SongSearchResultsListItem({trackMetadata}) {
     }
 
     return <>
-         <Button bg='dark' style={buttonStyle}>
+         <Button bg='dark' style={buttonStyle} onClick={() => selectSong(trackMetadata)}>
             {trackMetadata?
             <Card.Body style={bodyStyle}>
                     <Card.Img variant="top" src={getAlbumArtURLFromMetadata(trackMetadata)} style={imageStyle}/>
