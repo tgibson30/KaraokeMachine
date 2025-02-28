@@ -31,7 +31,7 @@ const StageManager = require("./stagemanager");
 const { fetchLyrics } = require('./lyricsmanager.js');
 const { broadcastToAllClients } = require('./socketUtils.js');
 const { fetchKaraokeTrack } = require('./trackmanager.js');
-const { generateRandomColor } = require('./utils/generateRandomColor.js');
+const { getStageManager } = require('./utils/getStageManager.js');
 
 global.io = io;
 setupExpress();
@@ -69,18 +69,15 @@ io.on("connection", (socket) => {
 
 	socket.on("UserJoined", async (req) => {
 		console.log("User joined request received! Client Id:", req.clientId);
-		let userName = (req.payload?.name)?req.payload?.name:'Unknown';
-		if (userName.length > 100) userName = userName.substring(0, 99);
-		const iconColor = generateRandomColor();
 
 		const stageSocketId = await getSocketConnectionId(await getStageClientId(req.sessionToken));
 		io.to(stageSocketId).emit( "UserJoined", {
 			clientId: req.clientId,
 			sessionToken: req.sessionToken,
-			userData: {...req.payload, name: userName, iconColor: iconColor}
+			userData: req.payload
 		});
 
-		saveUserData(req.clientId, userName, iconColor);
+		await saveUserData(req.clientId, {...req.payload});
 	});
 
 	socket.on("NewSceneRequest", async (req) => {
@@ -163,12 +160,7 @@ io.on("connection", (socket) => {
 
 	socket.on("FetchUserData", async (clientId, callback) => {
 		const userData = await getUserData(clientId);
-		const res = {
-			clientId: clientId,
-			name: userData.name,
-			iconColor: userData.iconColor
-		};
-		callback(res);
+		callback(userData);
 	});
 });
 
@@ -186,11 +178,6 @@ async function setupStageManagers() {
 		
 		global.stageManagers.push({sessionToken: sessionToken, stageManager: stageManager});
 	}
-}
-
-function getStageManager(sessionToken) {
-	const index = global.stageManagers.findIndex(stageManager => stageManager.sessionToken === sessionToken);
-	return global.stageManagers[index].stageManager;
 }
 
 function removeStageManager(sessionToken) {

@@ -3,36 +3,69 @@ import React, { useContext, useEffect, useState } from 'react';
 import { Button, Form } from 'react-bootstrap';
 import GlobalVariablesContext from '../../contexts/GlobalVariablesContext';
 import ServerContext from '../../contexts/ServerContext';
+import { Icon } from "@iconify/react";
 
 export default function SessionMasterControls() {
     const [config] = useContext(GlobalVariablesContext);
     const [server] = useContext(ServerContext);
     
+    const parentStyle = {
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+        height: '80vh',
+        width: '100%'
+    }
+    
+    const containerStyle = {
+        width: '80%',
+        maxWidth: '400px',
+        padding: 3,
+        display: 'flex',
+        flexDirection: 'row',
+        justifyContent: 'center'
+    }
+    
+    const titleStyle = {
+        fontSize: 24,
+        marginTop: 20
+    }
+
+    const columnStyle = {
+        display: 'flex',
+        flexDirection: 'column',
+    }
+
+    const buttonStyle = {
+        background: '#222222',
+        borderColor: 'grey',
+        margin: 5,
+        width: 150
+
+    }
+
+    const buttonContainerStyle = {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center'
+    }
+
     return <>
-        <div style={parent}>
-            <div style={container}>
-                <h1 style={title}>Master Controls</h1>
+        <h1 style={titleStyle}>Master Controls</h1>
+        <div style={parentStyle}>
+            <div style={containerStyle}>
+                <div style={columnStyle}>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("StartSession")} disabled={server.currentScene.scene!=='lobby'}><div style={buttonContainerStyle}><Icon icon="bi:play-fill" width="48" height="48" />Start Session</div></Button>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 2</Button>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 3</Button>
+                </div>
+                <div style={columnStyle}>
+                <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("SkipScene")} disabled={['startup', 'lobby', 'info_screen'].indexOf(server.currentScene.scene) > -1}><div style={buttonContainerStyle}><Icon icon="bi:skip-end-fill" width="48" height="48" />Skip Current Scene</div></Button>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 5</Button>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 6</Button>  
+                </div>
             </div>
         </div>
     </>
-}
-
-const parent = {
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
-    alignItems: 'center',
-    height: '80vh',
-    width: '100%'
-}
-
-const container = {
-    width: '80%',
-    maxWidth: '400px',
-    padding: 3
-}
-
-const title = {
-    fontSize: 32,
-    marginTop: 80
 }

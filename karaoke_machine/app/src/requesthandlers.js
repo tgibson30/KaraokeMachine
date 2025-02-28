@@ -3,6 +3,7 @@ const { fetchKaraokeTrack } = require('./trackmanager');
 const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, markTrackFailed, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists, SessionMasterExists, getSessionMasterId } = require('./SQL');
 const { fetchLyrics } = require('./lyricsmanager');
 const { broadcastToAllClients } = require('./socketUtils');
+const { getStageManager } = require('./utils/getStageManager');
 
 async function handleInitializeConnectionRequest(req) {
 	let { clientId, sessionToken, clientType } = req;
@@ -55,12 +56,23 @@ async function handleInitializeConnectionRequest(req) {
 	const sessionMasterId = await getSessionMasterId(sessionToken);
 	let spotifyWebToken = '';
 	let karaokeQueue = [];
-	if (sessionMasterId && sessionToken) {
+	let currentScene;
+
+	if (sessionToken) {  //sessionMasterId ?
 		spotifyWebToken = await getSpotifyWebToken(sessionToken);
 		karaokeQueue = await getKaraokeQueue(sessionToken);
+		const stageManager = getStageManager(sessionToken);
+		currentScene = stageManager.getCurrentScene();
 	}
-	
-	return {clientId: clientId, sessionToken: sessionToken, sessionMasterId: sessionMasterId, spotifyWebToken: spotifyWebToken, karaokeQueue: karaokeQueue};
+
+	return {
+		clientId: clientId,
+		sessionToken: sessionToken,
+		sessionMasterId: sessionMasterId,
+		spotifyWebToken: spotifyWebToken,
+		currentScene: currentScene,
+		karaokeQueue: karaokeQueue
+	};
 }
 
 async function prepareServer(sessionToken) {
@@ -76,36 +88,9 @@ async function prepareServer(sessionToken) {
 }
 
 async function handleQueueKaraokeTrackRequest(req) {
-	const trackId = req.payload;
-	await addTrack2KaraokeQueue(trackId, req.sessionToken, req.clientId);
+	await addTrack2KaraokeQueue(req.payload.trackId, req.payload.secret, req.sessionToken, req.clientId);
 	let karaokeQueue = await getKaraokeQueue(req.sessionToken);
     broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
-
-	// fetchKaraokeTrack(trackId)
-	// .then( async () => {
-	// 	fetchLyrics(trackId, req.sessionToken)
-	// 	.then( async () => {
-	// 		// if everything around the track has already been cached notify sessions otherwise we'll update the sessions via Express when we hear back from the audio processing server
-	// 		if (await cachedKaraokeTrackExists(trackId)) {
-	// 			karaokeQueue = await getKaraokeQueue(req.sessionToken);
-	// 			broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
-	// 		}
-	// 	})
-	// 	.catch( async (error) => {
-	// 		console.error(`Unable to fetch karaoke lyrics for track (trackId: ${trackId}) `, error);
-	// 		await handleFailedStatus();
-	// 	})
-	// })
-	// .catch( async (error) => {
-	// 	console.log(`Unable to fetch karaoke track (trackId: ${trackId}) `, error);
-	// 	await handleFailedStatus();
-	// });
-
-	// async function handleFailedStatus() {
-	// 	await markTrackFailed(trackId);
-	// 	karaokeQueue = await getKaraokeQueue(req.sessionToken);
-    //     broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
-	// }
 }
 
 module.exports = { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest }

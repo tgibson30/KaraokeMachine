@@ -18,8 +18,7 @@ DROP TABLE IF EXISTS Clients;
 CREATE TABLE Clients (
     ClientKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
     ClientId varchar(20),
-    Name varchar(100),
-    IconColor varchar(20),
+    UserData BLOB,
     ClientType varchar(20),
     SessionKey int,
     SocketConnectionId  varchar(20),
@@ -43,7 +42,8 @@ CREATE TABLE KaraokeTrackRequests (
     RequestingClientKey int NOT NULL,
     SessionKey int NOT NULL, 
     RequestedTrackId varchar(100) NOT NULL,
-    Status varchar(50) NOT NULL
+    Status varchar(50) NOT NULL,
+    Secret smallint NOT NULL
 );
 
 DROP VIEW IF EXISTS KaraokeQueue;
@@ -52,7 +52,8 @@ SELECT req.RequestKey AS RequestKey,
 ses.SessionToken AS SessionToken,
 cli.ClientId AS ClientId,
 req.RequestedTrackId AS TrackId,
-req.Status AS Status
+req.Status AS Status,
+req.Secret AS Secret
 FROM KaraokeTrackRequests AS req
 INNER JOIN Sessions AS ses
     ON req.SessionKey = ses.SessionKey

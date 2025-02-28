@@ -3,8 +3,9 @@ import { useEffect, useRef } from "react";
 
 export default function UserIcon(params) {
     const iconSize = params?.size?params.size:20;
-    const name = params.requestorData.name;
-    const iconColor = params.requestorData?.iconColor?params.requestorData.iconColor:config.primary_color;
+    const name = params.userData.name;
+    const iconColor = params.userData?.iconColor?params.userData.iconColor :config.tertiary_color;
+    console.log(params.userData.iconColor)
 
     const canvasRef = useRef(null)
 
@@ -33,13 +34,17 @@ export default function UserIcon(params) {
         ctx.closePath();
         ctx.fill();
 
+        let userInitials;
+        if (name.indexOf(" ") > -1) userInitials = name.charAt(0).toUpperCase() + name.charAt(name.indexOf(" ") + 1).toUpperCase();
+        else userInitials = name.charAt(0).toUpperCase();
+
         ctx.fillStyle = 'white';
         const match = /(?<value>\d+\.?\d*)/;
         ctx.font = ctx.font.replace(match, iconSize/2);
-        const textMetrics = ctx.measureText(name.charAt(0));
+        const textMetrics = ctx.measureText(userInitials);
         const textWidth = textMetrics.width;
         const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
-        ctx.fillText(name.charAt(0), -textWidth/2, 2+textHeight/4);
+        ctx.fillText(userInitials, -textWidth/2, 2+textHeight/4);
         ctx.restore();
     },[])
 

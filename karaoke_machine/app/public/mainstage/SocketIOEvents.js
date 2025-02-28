@@ -1,6 +1,5 @@
 import { saveSessionVariables } from "../shared/sessionVariableUtils.js";
 import { DEBUG_MODE } from "../shared/settings.js";
-import { generateRandomColor } from "./utilites/miscUtils.js";
 import { SpotifyPlayer } from "./utilites/SpotifyPlayer.js";
 
 export function setupSocketEvents(socket) {
@@ -60,10 +59,9 @@ export function setupSocketEvents(socket) {
         if (DEBUG_MODE) console.log("A user joined the room! clientId: ", res.clientId);
         if (!USERLIST.some(user => user.clientId === res.clientId)) {
             const userData = JSON.parse(JSON.stringify(res.userData));
-            const iconColor = generateRandomColor();
             USERLIST.push({
                 clientId: res.clientId,
-                userData: {...userData, iconColor: iconColor}
+                userData: userData
             });
         }
         saveSessionVariables({USERLIST:USERLIST});

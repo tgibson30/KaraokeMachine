@@ -8,9 +8,16 @@ import RequestStatusIndicator from "./RequestStatusIndicator";
 
 export default function SongRequestListItem(params) {
     const [trackMetadata, setTrackMetadata] = useState();
-    const [requestorData, setRequestorData] = useState();
+    const [userData, setUserData] = useState();
 
     const [server] = useContext(ServerContext);
+
+    const parentStyle = {
+        marginBottom: 10,
+        padding: 0,
+        width: '100%',
+        opacity: params.status==='played'?0.4:1
+    }
 
     const defaultImageStyle = {
         height: 40,
@@ -40,7 +47,7 @@ export default function SongRequestListItem(params) {
         display: 'flex',
         flexDirection: 'row',
         padding: 8,
-        paddingRight: 10
+        paddingRight: 10,
     }
     
     const placeholderStyle = {
@@ -85,7 +92,7 @@ export default function SongRequestListItem(params) {
         server.requestUserData(params.clientId)
         .then(
             (res) => {
-                setRequestorData({
+                setUserData({
                     name: res?.name?res.name:'Unknown',
                     iconColor: res?.iconColor?res.iconColor:'black'
                 });
@@ -93,7 +100,7 @@ export default function SongRequestListItem(params) {
     },[]);
 
     return <>
-         <Card bg='dark' style={{marginBottom: 10, padding: 0, width: '100%'}}>
+         <Card bg='dark' style={parentStyle}>
             {trackMetadata?
             <Card.Body style={bodyStyle}>
                     <Card.Img variant="top" src={trackMetadata.albumArtSrc} style={imageStyle}/>
@@ -101,8 +108,8 @@ export default function SongRequestListItem(params) {
                     <Card.Text style={titleStyle}>{trackMetadata.title}</Card.Text>
                     <Card.Text style={artistStyle}>{trackMetadata.artists}</Card.Text>
                 </Container>
-                <UserIcon requestorData={requestorData} size={64}/>
-                <RequestStatusIndicator status={params.status} size={28}/>
+                <UserIcon userData={userData} size={64}/>
+                {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28}/>:<></>}
             </Card.Body>
             :<Card.Body style={defaultBodyStyle}>
                 <Card.Img variant="top" src={defaultImage} style={defaultImageStyle}/>

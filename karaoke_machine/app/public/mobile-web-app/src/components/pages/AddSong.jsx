@@ -22,6 +22,7 @@ export default function AddSong() {
 
     let intervalId = 0;
     let oldSearchText = '';
+    let secret = true;
 
     const parentStyle = {
         display: 'flex',
@@ -147,7 +148,7 @@ export default function AddSong() {
     }
 
     function confirmSongSelection() {
-        server.sendRequest("QueueKaraokeTrack", getTrackIdFromMetadata(selectedSong));
+        server.sendRequest("QueueKaraokeTrack", {trackId: getTrackIdFromMetadata(selectedSong), secret: secret});
         if (config.dev_mode) console.log(`Track added to queue! ${getTitleFromMetadata(selectedSong)} by ${getArtistsFromMetadata(selectedSong)} (trackId ${getTrackIdFromMetadata(selectedSong)})`);
         setSelectedSong(undefined);
     }

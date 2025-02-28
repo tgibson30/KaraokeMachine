@@ -11,7 +11,7 @@ export class Server {
         this.errMsg = '';
         this.connectionStatusCallback = connectionStatusCallback;
         this.webAuthToken = '';
-        this.karaokeQueueTemp = [];
+        this.currentScene = undefined;
 
         this.socket = undefined;
         if (config.dev_mode) this.socket = io("https://thebigdonut.ddns.net:25565");
@@ -22,7 +22,8 @@ export class Server {
 
             this.webAuthToken = res.spotifyWebToken; // do not save this to session storage
             saveSessionVariables({karaokeQueue: res.karaokeQueue});
-
+            this.currentScene = res.currentScene;
+            
             if (res.clientId && res.sessionToken) {
                 this.setConnectionStatus(true, res.sessionToken, res.clientId);
                 saveSessionVariables({sessionMasterId: res.sessionMasterId});

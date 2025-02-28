@@ -202,7 +202,7 @@ BEGIN
 END;
 
 DROP PROCEDURE IF EXISTS AddKaraokeTrackRequest;
-CREATE PROCEDURE AddKaraokeTrackRequest(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20))
+CREATE PROCEDURE AddKaraokeTrackRequest(_trackId varchar(100), _secret smallint, _sessionToken varchar(4), _clientId varchar(20))
 DETERMINISTIC
 BEGIN
 
@@ -218,8 +218,8 @@ BEGIN
       SET _status = 'requested';
    END IF;
 
-   INSERT INTO KaraokeTrackRequests (RequestedTrackId, SessionKey, RequestingClientKey, Status)
-   VALUES (_trackId, _sessionKey, _requestingClientKey, _status);
+   INSERT INTO KaraokeTrackRequests (RequestedTrackId, SessionKey, RequestingClientKey, Status, Secret)
+   VALUES (_trackId, _sessionKey, _requestingClientKey, _status, _secret);
 END;
 
 DROP PROCEDURE IF EXISTS AdvanceKaraokeTrackRequestStatus;
@@ -536,14 +536,13 @@ BEGIN
 END;
 
 DROP PROCEDURE IF EXISTS SaveUserData;
-CREATE PROCEDURE SaveUserData(_clientId varchar(20), _name varchar(100), _iconColor varchar(20))
+CREATE PROCEDURE SaveUserData(_clientId varchar(20), _userData BLOB)
 DETERMINISTIC
 BEGIN
    DECLARE _clientKey int;
    SELECT ClientKey INTO _clientKey FROM Clients WHERE ClientId = _clientId;
 
    UPDATE Clients
-   SET Name = _name,
-   IconColor = _iconColor
+   SET UserData = _userData
    WHERE ClientKey = _clientKey;
 END;

@@ -195,15 +195,21 @@ async function getSessionKey(sessionToken) {
     return rows[0]["SessionKey"];
 }
 
-async function addTrack2KaraokeQueue(trackId, sessionToken, clientId) {
-	let querystr = `CALL AddKaraokeTrackRequest('${trackId}','${sessionToken}','${clientId}');`;
+async function addTrack2KaraokeQueue(trackId, secret, sessionToken, clientId) {
+	const secretIntVal = secret?1:0;
+	let querystr = `CALL AddKaraokeTrackRequest('${trackId}','${secretIntVal}','${sessionToken}','${clientId}');`;
 	await sql.execute(querystr);
 }
 
 async function getKaraokeQueue(sessionToken) {
-	querystr = `SELECT RequestKey As requestKey, ClientId AS clientId, TrackId AS trackId, Status AS status FROM KaraokeQueue WHERE SessionToken = '${sessionToken}';`;
+	querystr = `SELECT RequestKey As requestKey, ClientId AS clientId, TrackId AS trackId, Status AS status, Secret AS secret FROM KaraokeQueue WHERE SessionToken = '${sessionToken}';`;
 	const [rows] = await sql.execute(querystr);
-	return rows;
+
+	const karaokeQueue = rows.map(reqItem => {
+		const mappedReqItem = {...reqItem, secret:reqItem.secret===1?true:false};
+		return mappedReqItem;
+	})
+	return karaokeQueue;
 }
 
 async function getNextKaraokeTrack(sessionToken) {
@@ -286,15 +292,22 @@ async function getRequestingSessions(trackId) {
 	return sessionTokens;
 }
 
-async function saveUserData(clientId, name, iconColor) {
-	querystr = `CALL SaveUserData('${clientId}','${name}','${iconColor}');`;
+async function saveUserData(clientId, userData) {
+	const dataSting = JSON.stringify(userData);
+	querystr = `CALL SaveUserData('${clientId}','${dataSting}');`;
 	await sql.execute(querystr);
 }
 
 async function getUserData(clientId) {
-	querystr = `SELECT Name AS name, IconColor AS iconColor, SocketConnectionId AS socketConnectionId FROM Clients WHERE ClientId = '${clientId}';`;
+	querystr = `SELECT UserData AS userData, SocketConnectionId AS socketConnectionId FROM Clients WHERE ClientId = '${clientId}';`;
 	const [rows] = await sql.execute(querystr);
-	return rows;
+	
+	let userData = {};
+	if (rows[0]) {
+		const parsedUserData = JSON.parse(rows[0].userData);
+		userData = {clientId: clientId, socketConnectionId: rows[0].socketConnectionId, ...parsedUserData};
+	}
+	return userData;
 }
 
 module.exports = {

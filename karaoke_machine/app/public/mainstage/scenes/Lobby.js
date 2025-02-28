@@ -233,6 +233,7 @@ export class Lobby_Module {
     constructor(userData, position) {
         this.userPos = position;
         this.name = (userData.name.length > 6)?userData.name.slice(0,6)+"...":userData.name;
+        this.initials = userData.name.indexOf(" ") > -1?userData.name.charAt(0).toUpperCase() + userData.name.charAt(userData.name.indexOf(" ") + 1).toUpperCase():userData.name.charAt(0).toUpperCase();
         this.iconColor = userData.iconColor;
         this.ringColor = config.secondary_color;
         this.x = 30 + (this.userPos-1)*170;
@@ -272,10 +273,9 @@ export class Lobby_Module {
         ctx.closePath();
 
         ctx.fillStyle = "#FFFFFF";
-
-        ctx.font = "4.5rem " + font;
-        let textWidth = ctx.measureText(this.name.charAt(0)).width;
-        ctx.fillText(this.name.charAt(0), -textWidth/2, 25);
+        ctx.font = "3.5rem " + font;
+        let textWidth = ctx.measureText(this.initials).width;
+        ctx.fillText(this.initials, -textWidth/2, 20);
 
         ctx.font = "2rem " + font;
         textWidth = ctx.measureText(this.name).width;

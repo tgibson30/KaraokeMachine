@@ -4,17 +4,23 @@ import { Button, Form } from 'react-bootstrap';
 import GlobalVariablesContext from '../../contexts/GlobalVariablesContext';
 import ServerContext from '../../contexts/ServerContext';
 import { saveSessionVariables } from '../../../../shared/sessionVariableUtils';
+import { generateRandomColor } from '../../utils/generateRandomColor';
 
 export default function GetUserInfo({joinSession}) {
     const [config] = useContext(GlobalVariablesContext);
     const [server] = useContext(ServerContext);
 
-    const [name, setName] = useState('');
+    const [nameInput, setNameInput] = useState('');
 
 
-    function handleSubmit() {
-        server.sendRequest("UserJoined", {name: name});
-        saveSessionVariables({userJoined: true, name: name});
+    function handleSubmit(event) {
+        event.preventDefault();
+
+        let name = nameInput?nameInput:'Unknown';
+        const iconColor = generateRandomColor();
+        
+        server.sendRequest("UserJoined", {name: name, iconColor: iconColor});
+        saveSessionVariables({userJoined: true, name: name, iconColor:iconColor});
         joinSession(true);
     }
 
@@ -22,7 +28,7 @@ export default function GetUserInfo({joinSession}) {
         width: '100%',
         background: config.primary_color,
         borderWidth: '1px',
-        borderColor: (name.length > 0)?config.secondary_color:config.primary_color,
+        borderColor: (nameInput.length > 0)?config.secondary_color:config.primary_color,
         borderRadius: 30,
         marginTop: 20
     }
@@ -32,8 +38,8 @@ export default function GetUserInfo({joinSession}) {
             <Form style={container}>
                 <h1 style={title}>Just one more thing.</h1>
                 <Form.Label style={h2text}>Who are you?</Form.Label>
-                <Form.Control style={input} onChange={(e) => setName(e.target.value)}></Form.Control>
-                <Button className="btn-primary" size="lg" style={submitButton} onClick={handleSubmit} disabled={name.length <= 0}>Let's Sing!</Button>
+                <Form.Control style={input} onChange={(e) => setNameInput(e.target.value)} maxLength={50}></Form.Control>
+                <Button className="btn-primary" size="lg" style={submitButton} onClick={handleSubmit} disabled={nameInput.length <= 0}>Let's Sing!</Button>
             </Form>
         </div>
     </>
