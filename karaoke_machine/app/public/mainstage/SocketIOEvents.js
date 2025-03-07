@@ -56,8 +56,8 @@ export function setupSocketEvents(socket) {
     });
 
     socket.on('UserJoined', res => {
-        if (DEBUG_MODE) console.log("A user joined the room! clientId: ", res.clientId);
         if (!USERLIST.some(user => user.clientId === res.clientId)) {
+            if (DEBUG_MODE) console.log("A user joined the room! clientId: ", res.clientId);
             const userData = JSON.parse(JSON.stringify(res.userData));
             USERLIST.push({
                 clientId: res.clientId,

@@ -8,6 +8,7 @@ export class ServerLink {
         this.socket = io();
         this.clientType = "display";
 
+
         const sessionVars = loadSessionVariables();
         CURRENTSCENE = sessionVars.CURRENTSCENE;
         USERLIST = sessionVars.USERLIST?sessionVars.USERLIST:[];
@@ -59,6 +60,28 @@ export class ServerLink {
         }
         this.socket.emit('CurrentSceneRequest', req);
         if (DEBUG_MODE) console.log("Current scene request sent:", req);
+    }
+
+    sendRequest(requestType, payload) {
+        let req = {
+            clientId: CLIENTID,
+            sessionToken: SESSIONTOKEN,
+            clientType: this.clientType,
+            payload: payload
+        }
+        this.socket.emit(requestType, req);
+        if (DEBUG_MODE) console.log("Request sent:", requestType, req);
+    }
+
+    broadcastToAllUsers(message, payload) {
+        const req = {
+            clientId: CLIENTID,
+            sessionToken: SESSIONTOKEN,
+            clientType: this.clientType,
+            message: message,
+            payload: payload
+        };
+        this.socket.emit('Broadcast', req);
     }
 
     getSessionToken() {

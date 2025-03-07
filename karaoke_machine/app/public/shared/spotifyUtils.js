@@ -119,13 +119,13 @@ export function getArtistsFromMetadata(trackMetadata, delimiter) {
 }
 
 export function getTrackIdFromMetadata(trackMetadata) {
-    return trackMetadata.id;
+    return trackMetadata?.id?trackMetadata.id:'';
 }
 
 export function getTitleFromMetadata(trackMetadata) {
-    return trackMetadata.name;
+    return trackMetadata?.name?trackMetadata.name:'';
 }
 
 export function getAlbumArtURLFromMetadata(trackMetadata) {
-    return trackMetadata.album.images[0].url;
+    return trackMetadata?.album.images[0].url?trackMetadata.album.images[0].url:'';
 }

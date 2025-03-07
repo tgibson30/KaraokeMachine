@@ -116,7 +116,7 @@ BEGIN
 END;
 
 DROP FUNCTION IF EXISTS IsValidClientId;
-CREATE FUNCTION IsValidClientId(_clientId varchar(20), _clientType varchar(20)) RETURNS varchar(5)
+CREATE FUNCTION IsValidClientId(_clientId varchar(20)) RETURNS varchar(5)
 DETERMINISTIC
 BEGIN
    IF EXISTS (SELECT * 
@@ -124,7 +124,6 @@ BEGIN
                INNER JOIN Sessions s
                   ON s.SessionKey = c.SessionKey
                WHERE ClientId = _clientId
-               AND ClientType = _clientType
                ) THEN
       RETURN 'true';
    ELSE

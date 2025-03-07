@@ -1,6 +1,7 @@
 import { Card, Container, Placeholder } from "react-bootstrap";
 import { getAlbumArtURLFromMetadata, getArtistsFromMetadata, getTitleFromMetadata, getTrackInfo } from "../../../../shared/spotifyUtils";
 import { useContext, useEffect, useState } from "react";
+import { Icon } from "@iconify/react";
 import defaultImage from "../../assets/music_note.svg";
 import UserIcon from "./UserIcon";
 import ServerContext from "../../contexts/ServerContext";
@@ -24,10 +25,23 @@ export default function SongRequestListItem(params) {
         width: 40,
         marginRight: 10
     }
+    
+    const iconStyle = {
+        width: 56,
+        height: 56,
+        color: 'white',
+        alignSelf: 'center',
+        paddingTop: 0,
+        paddingBottom: 0,
+        paddingLeft: 3,
+        marginRight: 5
+    }
 
     const imageStyle = {
         height: 50,
-        width: 50
+        width: 50,
+        marginLeft: -5,
+        borderRadius: 5
     }
 
     const defaultBodyStyle = {
@@ -46,8 +60,10 @@ export default function SongRequestListItem(params) {
     const bodyStyle = {
         display: 'flex',
         flexDirection: 'row',
-        padding: 8,
-        paddingRight: 10,
+        paddingRight: 8,
+        paddingLeft: 15,
+        paddingTop: 8,
+        paddingBottom: 8
     }
     
     const placeholderStyle = {
@@ -59,7 +75,8 @@ export default function SongRequestListItem(params) {
     const titleStyle = {
         fontSize: 18,
         color:'white',
-        padding: 0,
+        paddingLeft: 5,
+        paddingRight: 5,
         margin: 0,
         justifySelf: 'start',
         overflow: 'hidden',
@@ -71,7 +88,8 @@ export default function SongRequestListItem(params) {
         fontSize: 14,
         fontWeight: 100,
         color:'white',
-        padding: 0,
+        paddingLeft: 5,
+        paddingRight: 5,
         marginTop: -3,
         justifySelf: 'start',
         overflow: 'hidden',
@@ -101,16 +119,27 @@ export default function SongRequestListItem(params) {
 
     return <>
          <Card bg='dark' style={parentStyle}>
-            {trackMetadata?
-            <Card.Body style={bodyStyle}>
+            {trackMetadata?<>
+                {(params.secret && ['playing', 'played'].indexOf(params.status) === -1)?
+                <Card.Body style={{...bodyStyle, paddingTop: 5, paddingBottom: 5}}>
+                    <Icon style={iconStyle} icon="simple-line-icons:present" />
+                    <Container style={containerStyle}>
+                        <Card.Text style={titleStyle}>???</Card.Text>
+                        <Card.Text style={artistStyle}>{`Surprise song from ${userData.name}`}</Card.Text>
+                    </Container>
+                    {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28}/>:<></>}
+                    <UserIcon style={{marginLeft: 8}} userData={userData} size={64}/>
+                </Card.Body>
+                :<Card.Body style={bodyStyle}>
                     <Card.Img variant="top" src={trackMetadata.albumArtSrc} style={imageStyle}/>
-                <Container style={containerStyle}>
-                    <Card.Text style={titleStyle}>{trackMetadata.title}</Card.Text>
-                    <Card.Text style={artistStyle}>{trackMetadata.artists}</Card.Text>
-                </Container>
-                <UserIcon userData={userData} size={64}/>
-                {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28}/>:<></>}
-            </Card.Body>
+                    <Container style={containerStyle}>
+                        <Card.Text style={titleStyle}>{trackMetadata.title}</Card.Text>
+                        <Card.Text style={artistStyle}>{trackMetadata.artists}</Card.Text>
+                    </Container>
+                    {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28}/>:<></>}
+                    <UserIcon style={{marginLeft: 8}} userData={userData} size={64}/>
+                </Card.Body>}
+            </>
             :<Card.Body style={defaultBodyStyle}>
                 <Card.Img variant="top" src={defaultImage} style={defaultImageStyle}/>
                 <Placeholder as={Card.Text} animation="wave" style={placeholderStyle}>

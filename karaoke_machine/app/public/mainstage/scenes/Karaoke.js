@@ -41,6 +41,7 @@ export class Karaoke_Scene {
         this.prevLyricsYPosOffset = 0;
         this.lyrcisMaxWidth;
         this.updateLine = false;
+        this.activeLyricLine_lastSent = -1;
         this.easeInOutFunc = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
         this.targetOpeningScreenYPos = -this.screenHeight;
@@ -48,6 +49,9 @@ export class Karaoke_Scene {
 
         this.trackStartDelay = 2000;
         this.playbackStarted = false;
+
+        this.maxTimeBetweenClientUpdates = 1000;
+        this.clientUpdateCounter = this.maxTimeBetweenClientUpdates;
     }
 
     async update(timestamp, timedelta) {
@@ -56,7 +60,7 @@ export class Karaoke_Scene {
             return;
         }
 
-        await this.setActiveLyric();
+        await this.setActiveLyric(timedelta);
 
         if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1000;
         else if (this.fadein) {
@@ -220,7 +224,7 @@ export class Karaoke_Scene {
         ctx.restore();
     }
 
-    async setActiveLyric() {
+    async setActiveLyric(timedelta) {
         if (!this.playbackStarted) return;
         const trackTime = await AUDIO_MANAGER.getPlaybackTimeMillis() + this.lyricsTimingOffset;
 
@@ -238,7 +242,17 @@ export class Karaoke_Scene {
             }
         }
 
-        if (lyricsActive) this.lyricsYPosOffset = this.lyrics[firstActiveLineIndex].ypos;
+        if (lyricsActive) {
+            this.lyricsYPosOffset = this.lyrics[firstActiveLineIndex].ypos;
+
+            // update the clients on track position
+            this.clientUpdateTimer -= timedelta;
+            if (this.activeLyricLine !== this.activeLyricLine_lastSent || this.clientUpdateTimer <= 0) {
+                this.updateClients({trackTime:trackTime});
+                this.activeLyricLine_lastSent = this.activeLyricLine;
+                this.clientUpdateTimer = this.maxTimeBetweenClientUpdates;
+            }
+        }
     }
 
     structureTitle(title) {
@@ -333,6 +347,10 @@ export class Karaoke_Scene {
             if (callback(array[i])) indicies.push(i);
         }
         return indicies;
+    }
+
+    updateClients(trackPosData) {
+        SERVER.broadcastToAllUsers("PlayingTrackPosition", {...trackPosData});
     }
 
     signalError(errMsg) {

@@ -9,5 +9,6 @@
     "km_audio_processor_port": 8080,
     "font": "Arial",
     "openAI_model": "gpt-4",
-    "debug_mode": true
+    "dev_mode": true,
+    "dev_allowed_origin": "http://192.168.4.75:5173"
 }

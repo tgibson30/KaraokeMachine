@@ -25,7 +25,7 @@ if(DEV_MODE) {
 const { setupExpress } = require("./Express");
 const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
 const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, SessionMasterExists, saveUserData, getUserData } = require("./SQL");
-const { refreshAuthorizationToken } = require("./Spotify");
+const { refreshAuthorizationToken, fetchAllTracksFromPlaylist } = require("./Spotify");
 const StageManager = require("./stagemanager");
 
 const { fetchLyrics } = require('./lyricsmanager.js');
@@ -45,13 +45,13 @@ io.on("connection", (socket) => {
 	console.log("A device has connected. Socked ID:", socket.id);
 
 	socket.emit("ClientCredentials", async (res) => {
-		let { clientId, sessionToken, clientType } = res;
-		const isValidClientId = await checkClientId(clientId, clientType);
+		let { clientId, sessionToken } = res;
+		const isValidClientId = await checkClientId(clientId);
 		const isValidSessionToken = await checkSessionToken(sessionToken);
 
-		if (isValidClientId && isValidSessionToken) {
-			console.log(`Credentials from socket (Socket ID: ${socket.id}) match existing client Id: ${clientId}. Socket ID updated!`);
+		if (isValidClientId && isValidSessionToken) {		
 			await saveSocketConnectionId(clientId, socket.id);
+			console.log(`Credentials from socket (Socket ID: ${socket.id}) match existing client Id: ${clientId}. Socket ID updated!`);
 		}
 	});
 	
@@ -86,6 +86,7 @@ io.on("connection", (socket) => {
 		let res = await stageManager.getNextScene();
 		console.log("New Scene Response:", res);
 		socket.emit("SceneResponse", res);
+		broadcastToAllClients(req.sessionToken, "NewScene", res);
 	});
 
 	socket.on("CurrentSceneRequest", async (req) => {
@@ -161,6 +162,26 @@ io.on("connection", (socket) => {
 	socket.on("FetchUserData", async (clientId, callback) => {
 		const userData = await getUserData(clientId);
 		callback(userData);
+	});
+
+	socket.on("GetTrackSuggestion", async (sessionToken, callback) => {
+		const karaokeQueue = await getKaraokeQueue(sessionToken);
+		const tracksIdsToExlude = karaokeQueue.map((reqItem) => reqItem.trackId) // don't reccomend songs that are already on the Karaoke Queue!
+		const playlistTracks = await fetchAllTracksFromPlaylist(sessionToken, await getSessionBasePlaylist(sessionToken));
+		const suggestableTracks = playlistTracks.filter((track) => !tracksIdsToExlude.includes(track.id));
+
+		if (suggestableTracks.length > 0) {
+			const max = suggestableTracks.length;
+        	const index = Math.floor(Math.random() * max);
+        	const randTrack = suggestableTracks[index];
+			callback(randTrack);
+		} else {
+			callback({});
+		}
+	});
+
+	socket.on("Broadcast", async (req) => {
+		await broadcastToAllClients(req.sessionToken, req.message, req.payload);
 	});
 });
 

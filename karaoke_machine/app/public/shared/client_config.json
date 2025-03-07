@@ -1,5 +1,6 @@
 {
     "dev_mode": true,
+    "dev_server": "https://thebigdonut.ddns.net:25565",
     "primary_color": "#220056",
     "secondary_color": "#37FF5C",
     "tertiary_color": "#F75C03",

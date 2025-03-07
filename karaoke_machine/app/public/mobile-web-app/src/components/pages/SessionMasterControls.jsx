@@ -4,6 +4,7 @@ import { Button, Form } from 'react-bootstrap';
 import GlobalVariablesContext from '../../contexts/GlobalVariablesContext';
 import ServerContext from '../../contexts/ServerContext';
 import { Icon } from "@iconify/react";
+import HeaderBar from '../misc/HeaderBar';
 
 export default function SessionMasterControls() {
     const [config] = useContext(GlobalVariablesContext);
@@ -52,16 +53,16 @@ export default function SessionMasterControls() {
     }
 
     return <>
-        <h1 style={titleStyle}>Master Controls</h1>
+        <HeaderBar header={'Master Controls'}/>
         <div style={parentStyle}>
             <div style={containerStyle}>
                 <div style={columnStyle}>
-                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("StartSession")} disabled={server.currentScene.scene!=='lobby'}><div style={buttonContainerStyle}><Icon icon="bi:play-fill" width="48" height="48" />Start Session</div></Button>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("StartSession")} disabled={!(server.currentScene.scene==='lobby')}><div style={buttonContainerStyle}><Icon icon="bi:play-fill" width="48" height="48" />Start Session</div></Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 2</Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 3</Button>
                 </div>
                 <div style={columnStyle}>
-                <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("SkipScene")} disabled={['startup', 'lobby', 'info_screen'].indexOf(server.currentScene.scene) > -1}><div style={buttonContainerStyle}><Icon icon="bi:skip-end-fill" width="48" height="48" />Skip Current Scene</div></Button>
+                <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("SkipScene")} disabled={['startup', 'lobby', 'info_screen', 'discover_new_music'].indexOf(server.currentScene.scene) > -1}><div style={buttonContainerStyle}><Icon icon="bi:skip-end-fill" width="48" height="48" />Skip Current Scene</div></Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 5</Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 6</Button>  
                 </div>

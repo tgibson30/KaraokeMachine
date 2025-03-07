@@ -36,6 +36,7 @@ let errFlag = false;
 
 initializeSession();
 const server = new ServerLink(document);
+SERVER = server;
 
 let nowPlaying = undefined;
 const loadingScreen = new LoadingScreen(ctx);

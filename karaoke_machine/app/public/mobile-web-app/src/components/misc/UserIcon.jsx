@@ -5,7 +5,6 @@ export default function UserIcon(params) {
     const iconSize = params?.size?params.size:20;
     const name = params.userData.name;
     const iconColor = params.userData?.iconColor?params.userData.iconColor :config.tertiary_color;
-    console.log(params.userData.iconColor)
 
     const canvasRef = useRef(null)
 
@@ -13,8 +12,12 @@ export default function UserIcon(params) {
         height:iconSize/2,
         width:iconSize/2,
         padding: 0,
-        margin: 0,
-        alignSelf:'center'
+        marginLeft: 0,
+        marginRight: 0,
+        marginTop: 0,
+        marginBottom: 0,
+        alignSelf:'center',
+        ...params.style,
     }
 
     useEffect(() => {

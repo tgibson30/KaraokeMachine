@@ -1,6 +1,7 @@
 const express = require('express');
 const app = express();
 const fs = require('fs');
+const config = require('./server_config.json');
 const { checkSessionToken, checkClientId, markTrackVocalsReady, cachedKaraokeTrackExists, markTrackAccompanimentReady, getRequestingSessions, getKaraokeQueue, markTrackFailed, cachedLyricsExists } = require('./SQL');
 const { getCachedTrackPath, getStagingTrackPath } = require('./trackmanager');
 const { getCachedLyricsPath } = require('./lyricsmanager');
@@ -9,6 +10,17 @@ const { broadcastToAllClients } = require('./socketUtils');
 
 function setupExpress() {
 	app.use(express.static('/app/public'));
+
+	app.use((req, res, next) => {
+		if (config.dev_mode) res.header('Access-Control-Allow-Origin', '*'); // Allow requests from any origin
+		res.header('Access-Control-Allow-Methods', 'GET, POST, PUT');
+		res.header('Access-Control-Allow-Headers', 'Content-Type, ClientId, SessionToken');
+		next();
+	});
+
+	app.options('/*', (_, res) => {
+		res.sendStatus(200);
+	});
 
 	app.get('/KaraokeMachine/mainstage', (req, res) => {
 		res.sendFile('/app/public/mainstage/index.html');
@@ -33,7 +45,7 @@ function setupExpress() {
 		const clientId = req.get('ClientId');
 
 		const isValidSessionToken = await checkSessionToken(sessionToken);
-		const isValidClientId = await checkClientId(clientId, 'display');
+		const isValidClientId = await checkClientId(clientId);
 
 		if (isValidSessionToken && isValidClientId) {
 			const trackId = req.query.trackId;
@@ -42,7 +54,7 @@ function setupExpress() {
 			const fileContent = fs.readFileSync(lyricsFilePath, 'utf-8');
 			res.status(200).json({ status: 'OK', trackId: trackId, lyrics: fileContent });
 		} else {
-			res.status(401).send({msg:'Unauthorized'})
+			res.status(401).send({msg:'Unauthorized'});
 		}
 	});
 

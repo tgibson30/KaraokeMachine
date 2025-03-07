@@ -1,8 +1,12 @@
 import config from "../../../../shared/client_config.json" with { type: 'json' };
-import { Button, Card, Container } from "react-bootstrap";
+import { useState } from "react";
+import { Button, Card, Container, Form } from "react-bootstrap";
+import { Icon } from "@iconify/react";
 import { getAlbumArtURLFromMetadata, getArtistsFromMetadata, getTitleFromMetadata } from "../../../../shared/spotifyUtils";
 
-export default function SongSelectionOverlay({trackMetadata, confirmSongSelection, cancelSongSelection}) {
+export default function SongSelectionOverlay({trackMetadata, suggestedSongFlag, confirmSongSelection, cancelAction}) {
+
+    const [secret, setSecret] = useState(false);
 
     const cardStyle = {
         width: '90%',
@@ -10,7 +14,7 @@ export default function SongSelectionOverlay({trackMetadata, confirmSongSelectio
         alignSelf: 'center',
         position: 'fixed',
         background: '#222222',
-        marginTop: 100,
+        marginTop: 95,
         borderColor: 'grey'
     }
 
@@ -21,6 +25,15 @@ export default function SongSelectionOverlay({trackMetadata, confirmSongSelectio
         height: 230,
         width: 230,
         borderRadius: 5
+    }
+
+    const iconStyle = {
+        color: 'white',
+        paddingBottom: 2,
+        width: 24,
+        height: 24,
+        marginLeft: 6,
+        alignSelf: 'center'
     }
 
     const headingStyle = {
@@ -46,6 +59,12 @@ export default function SongSelectionOverlay({trackMetadata, confirmSongSelectio
          color: 'white'
     }
 
+    const formStyle = {
+        marginLeft: 15,
+        display: 'flex',
+        flexDirection: 'row'
+    }
+
     const buttonContainerStyle = {
         marginTop: 20,
         display: 'flex',
@@ -64,16 +83,21 @@ export default function SongSelectionOverlay({trackMetadata, confirmSongSelectio
         border: 'none'
     }
 
+    const handleChange = (e) => {
+        setSecret(e.target.checked);
+    };
+
     return <>
          <Card style={cardStyle}>
             <Card.Body style={bodyStyle}>
-                <Card.Title style={headingStyle}>Confirm Selection</Card.Title>
+                {suggestedSongFlag?<Card.Title style={headingStyle}>How about...</Card.Title>:<Card.Title style={headingStyle}>Confirm Selection</Card.Title>}
                 <Card.Img variant="top" src={getAlbumArtURLFromMetadata(trackMetadata)} style={imageStyle}/>
                 <Card.Text style={titleStyle}>{getTitleFromMetadata(trackMetadata)}</Card.Text>
                 <Card.Text style={artistStyle}>{getArtistsFromMetadata(trackMetadata)}</Card.Text>
+                <Form style={formStyle}><Form.Check type="checkbox" checked={secret} onChange={handleChange}/><Icon style={iconStyle} icon="simple-line-icons:present" /></Form>
                 <Container style={buttonContainerStyle}>
-                    <Button className="btn-primary" size="md" style={confirmButtonStyle} onClick={confirmSongSelection}>Add Song</Button>
-                    <Button className="btn-primary" size="md" style={cancelButtonStyle} onClick={cancelSongSelection}>Cancel</Button>
+                    <Button className="btn-primary" size="md" style={confirmButtonStyle} onClick={() => confirmSongSelection(secret)}>Add Song</Button>
+                    <Button className="btn-primary" size="md" style={cancelButtonStyle} onClick={cancelAction}>Cancel</Button>
                 </Container>
             </Card.Body>
          </Card>

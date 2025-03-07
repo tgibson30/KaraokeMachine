@@ -46,6 +46,11 @@ export class Server {
             callback(res);
         });
 
+        this.socket.on('NewScene', (res) => {
+            if (config.dev_mode) console.log("New scene response received!", res);
+            this.currentScene = res;
+        });
+
         // if a sessionToken as been passed in automatically attempt to connect passing along the clientId if we have one
         if (this.sessionToken) this.connect(this.sessionToken, this.clientId);
     }
@@ -83,6 +88,14 @@ export class Server {
         });
     }
 
+    requestTrackSuggestion() {
+        return new Promise(async (resolve) => {
+            this.socket.emit("GetTrackSuggestion", this.sessionToken, (res) => {
+                resolve(res);
+            });
+        });
+    }
+
     setConnectionStatus(status, sessionToken, clientId) {
         this.connected = status;
 
@@ -106,16 +119,22 @@ export class Server {
         this.errMsg = errMessage;
     }
 
-    setupSocketEvents() {
-        this.socket.on('NewScene', function (res) {
-            if (config.dev_mode) console.log("New scene response received!", res);
-        });
-    }
-
     setupKaraokeQueueEvent(callback) {
         this.socket.on('KarokeQueueUpdate', res => {
             if (config.dev_mode) console.log("Update to karaoke queue detected!", res);
             callback(res);
         });
+    }
+
+    setupTrackPositionUpdateEvent(callback) {
+        this.socket.on('PlayingTrackPosition', (res) => {
+            callback(res);
+        });
+        if (config.dev_mode) console.log("PlayingTrackPosition listener set");
+    }
+
+    removeTrackPositionUpdateEvent() {
+        this.socket.off('PlayingTrackPosition');
+        if (config.dev_mode) console.log("PlayingTrackPosition listener cleared");
     }
 };

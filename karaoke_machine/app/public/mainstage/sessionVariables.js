@@ -1,3 +1,4 @@
+let SERVER;
 let USERLIST = [];
 let RUNSESSION = false;
 let INTERRUPTED_SESSION_FLAG = false;

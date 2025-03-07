@@ -30,10 +30,10 @@ async function fetchSpotifyMetadata(trackId, authorizationToken) {
     })
 }
 
-async function getRandomSpotifyTrackFromPlaylist(sessionToken, playlistId) {
+async function fetchAllTracksFromPlaylist(sessionToken, playlistId) {
     const authorizationToken = await getSpotifyWebToken(sessionToken);
 
-    console.log(`Fetching random track from playlist (playlistId: ${playlistId})`)
+    console.log(`Fetching all tracks from playlist (playlistId: ${playlistId})`);
     const res = await fetch (`https://api.spotify.com/v1/playlists/${playlistId}`, {
         method: "GET",
         headers: {
@@ -43,34 +43,54 @@ async function getRandomSpotifyTrackFromPlaylist(sessionToken, playlistId) {
     if (res.status !== 200) {
         const err = await res.json();
         console.log("There was an error retrieving user's playlist tracks", err);
-        return '';
+        return [];
     }
 
     const playlistsData = await res.json();
     let URL = playlistsData.tracks.href;
-    const trackIds = [];
+    const tracks = [];
 
     console.log("Loading tracks from playlist...")
     const maxFetches = 10;
-    for (let i = 0; (i < maxFetches && URL !== null); i++) {
+    let exit = false;
+    for (let i = 0; (i < maxFetches && URL !== null && !exit); i++) {
         let trackData = await fetchTracksResults(authorizationToken, URL);
-        if (!(trackData?.items.length > 0)) return '';
-
-        for (const item of trackData.items) {
-            trackIds.push(item.track.id);
+        if (trackData?.items.length > 0) {
+            for (const item of trackData.items) {
+                tracks.push(item.track);
+            }
+        } else {
+            exit = true;
         }
-
         URL = trackData.next; // get the URL for the next set of results
     }
+    console.log(`${tracks.length} loaded!`);
 
-    trackIds.sort();
+    tracks.sort((a, b) => {
+        const trackA = a.id.toUpperCase(); // ignore upper and lowercase
+        const trackB = b.id.toUpperCase(); // ignore upper and lowercase
+        if (trackA < trackB) return -1;
+        if (trackA > trackB) return 1;
+        return 0;
+      });
 
-    const max = trackIds.length;
-    const index = Math.floor(Math.random() * max);
-    const randTrackId = trackIds[index];
+    return tracks;
+}
 
-    console.log(trackIds.length + ' track Ids loaded. Random track selected: ' + randTrackId);
-    return randTrackId;
+async function getRandomSpotifyTrackFromPlaylist(sessionToken, playlistId) {
+    const tracks = await fetchAllTracksFromPlaylist(sessionToken, playlistId);
+
+    if (tracks.length > 0) {
+        const max = tracks.length;
+        const index = Math.floor(Math.random() * max);
+        const randTrackId = tracks[index].id;
+        
+        console.log(tracks.length + ' track Ids loaded. Random track selected: ' + randTrackId);
+        return randTrackId;
+    } else {
+        console.log("Unable to generate random track. No tracks loaded from base playlist.");
+        return '';
+    }
 }
 
 async function fetchTracksResults(authorizationToken, fetchURL) {
@@ -165,6 +185,7 @@ async function refreshAuthorizationToken(sessionToken) {
 
 module.exports = {
     fetchSpotifyMetadata,
+    fetchAllTracksFromPlaylist,
     getRandomSpotifyTrackFromPlaylist,
     getArtistsFromMetadata,
     getTrackNameFromMetadata,

@@ -33,8 +33,8 @@ async function assignClientId(clientType, sessionToken) {
 	return rows[0].ClientId;
 }
 
-async function checkClientId(clientId, clientType) {
-	const querystr = `SELECT IsValidClientId('${clientId}','${clientType}') AS IsValid;`;
+async function checkClientId(clientId) {
+	const querystr = `SELECT IsValidClientId('${clientId}') AS IsValid;`;
 	const [rows] = await sql.execute(querystr);
 	if (rows[0].IsValid === "true") return true;
 	else return false;

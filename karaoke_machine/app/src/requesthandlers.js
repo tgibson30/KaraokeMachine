@@ -8,7 +8,7 @@ const { getStageManager } = require('./utils/getStageManager');
 async function handleInitializeConnectionRequest(req) {
 	let { clientId, sessionToken, clientType } = req;
 
-	const isValidClientId = await checkClientId(clientId, clientType);
+	const isValidClientId = await checkClientId(clientId);
 
 	if (isValidClientId) {
 		console.log("An existing client reconnected. clientId: " + clientId);
@@ -88,9 +88,13 @@ async function prepareServer(sessionToken) {
 }
 
 async function handleQueueKaraokeTrackRequest(req) {
-	await addTrack2KaraokeQueue(req.payload.trackId, req.payload.secret, req.sessionToken, req.clientId);
-	let karaokeQueue = await getKaraokeQueue(req.sessionToken);
-    broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
+	if (req.payload.trackId) {
+		await addTrack2KaraokeQueue(req.payload.trackId, req.payload.secret, req.sessionToken, req.clientId);
+		let karaokeQueue = await getKaraokeQueue(req.sessionToken);
+		broadcastToAllClients(req.sessionToken,'KarokeQueueUpdate', karaokeQueue);
+	} else {
+		console.error("Invalid karaoke track request recieved from session:", req.sessionToken);
+	}
 }
 
 module.exports = { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest }
