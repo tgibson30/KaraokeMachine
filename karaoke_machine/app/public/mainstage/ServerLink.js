@@ -35,7 +35,6 @@ export class ServerLink {
         if (DEBUG_MODE) console.log("Initialize request sent:", req);
     }
 
-
     requestNextScene() {
         REQUESTSTATUS = "requested";
         SCENE_READY = false;
@@ -82,6 +81,14 @@ export class ServerLink {
             payload: payload
         };
         this.socket.emit('Broadcast', req);
+    }
+
+    requestAllTriviaQuestionResponses(triviaQuestionId) {
+        return new Promise(async (resolve) => {
+            this.socket.emit("GetAllTriviaQuestionResponses", triviaQuestionId, SESSIONTOKEN, (res) => {
+                resolve(res);
+            });
+        });
     }
 
     getSessionToken() {

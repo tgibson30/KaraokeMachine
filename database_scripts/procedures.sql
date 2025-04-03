@@ -521,18 +521,18 @@ BEGIN
    WHERE SessionKey = _sessionKey;
 END;
 
-DROP FUNCTION IF EXISTS GetRequestingSessions;
-CREATE FUNCTION GetRequestingSessions(_trackId varchar(100)) RETURNS varchar(4)
-DETERMINISTIC
-BEGIN
-   DECLARE _clientId varchar(20);
-   DECLARE _sessionKey int;
+-- DROP FUNCTION IF EXISTS GetRequestingSessions;
+-- CREATE FUNCTION GetRequestingSessions(_trackId varchar(100)) RETURNS varchar(4)
+-- DETERMINISTIC
+-- BEGIN
+--    DECLARE _clientId varchar(20);
+--    DECLARE _sessionKey int;
 
-   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
-   SELECT ClientId INTO _clientId FROM Clients WHERE SessionKey = _sessionKey AND ClientType = 'display';
+--    SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+--    SELECT ClientId INTO _clientId FROM Clients WHERE SessionKey = _sessionKey AND ClientType = 'display';
 
-   RETURN _clientId;
-END;
+--    RETURN _clientId;
+-- END;
 
 DROP PROCEDURE IF EXISTS SaveUserData;
 CREATE PROCEDURE SaveUserData(_clientId varchar(20), _userData BLOB)
@@ -544,4 +544,128 @@ BEGIN
    UPDATE Clients
    SET UserData = _userData
    WHERE ClientKey = _clientKey;
+END;
+
+-- DROP FUNCTION IF EXISTS GetNextTriviaQuestionId;
+-- CREATE FUNCTION GetNextTriviaQuestionId(_sessionToken varchar(4)) RETURNS int
+-- DETERMINISTIC
+-- BEGIN
+--    DECLARE _sessionKey int;
+--    DECLARE _lastTriviaQuestionId int;
+
+--    SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+
+--    SELECT max(TriviaQuestionId) INTO _lastTriviaQuestionId FROM TriviaScoreBoard WHERE SessionKey = _sessionKey GROUP BY SessionKey;
+
+--    IF (_lastTriviaQuestionId IS NULL) THEN
+--       SET _lastTriviaQuestionId = -1;
+--    END IF;
+
+--    RETURN _lastTriviaQuestionId + 1;
+-- END;
+
+DROP FUNCTION IF EXISTS GenerateNextTriviaQuestionId;
+CREATE FUNCTION GenerateNextTriviaQuestionId(_sessionToken varchar(4)) RETURNS int
+DETERMINISTIC
+BEGIN
+   DECLARE _sessionKey int;
+   DECLARE _lastQuestionId int;
+   DECLARE _nextQuestionId int;
+
+   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+
+   SELECT max(QuestionId) INTO _lastQuestionId FROM TriviaQuestions WHERE SessionKey = _sessionKey GROUP BY SessionKey;
+
+   IF (_lastQuestionId IS NULL) THEN
+      SET _nextQuestionId = 1;
+   ELSE
+      SET _nextQuestionId = _lastQuestionId + 1;
+   END IF;
+
+   INSERT INTO TriviaQuestions (QuestionId, SessionKey, Locked)
+   VALUES (_nextQuestionId, _sessionKey, 0);
+
+   RETURN _nextQuestionId;
+END;
+
+-- DROP PROCEDURE IF EXISTS SubmitTriviaResponse;
+-- CREATE PROCEDURE SubmitTriviaResponse(_triviaQuestionId int, _sessionToken varchar(4), _clientId varchar(20), _responseCode smallint)
+-- DETERMINISTIC
+-- BEGIN
+--    DECLARE _sessionKey int;
+--    DECLARE _clientKey int;
+
+--    SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+--    SELECT ClientKey INTO _clientKey FROM Clients WHERE ClientId = _clientId;
+
+--    IF NOT EXISTS (SELECT 1 FROM TriviaScoreBoard WHERE TriviaQuestionId = _triviaQuestionId AND SessionKey = _sessionKey AND ClientKey = _clientKey) THEN
+--       INSERT INTO TriviaScoreBoard (TriviaQuestionId, SessionKey, ClientKey, ResponseCode)
+--       VALUES (_triviaQuestionId, _sessionKey, _clientKey, _responseCode);
+--    ELSE
+--       UPDATE TriviaScoreBoard
+--       SET ResponseCode = _responseCode
+--       WHERE TriviaQuestionId = _triviaQuestionId
+--          AND SessionKey = _sessionKey
+--          AND ClientKey = _clientKey;
+--    END IF;
+-- END;
+
+DROP PROCEDURE IF EXISTS SubmitTriviaResponse;
+CREATE PROCEDURE SubmitTriviaResponse(_questionId int, _sessionToken varchar(4), _clientId varchar(20), _responseCode smallint)
+DETERMINISTIC
+BEGIN
+   DECLARE _sessionKey int;
+   DECLARE _clientKey int;
+   DECLARE _questionKey int;
+   DECLARE _locked smallint;
+
+   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+   SELECT ClientKey INTO _clientKey FROM Clients WHERE ClientId = _clientId;
+   SELECT QuestionKey, Locked INTO _questionKey, _locked FROM TriviaQuestions WHERE QuestionId = _questionId AND SessionKey = _sessionKey;
+
+   IF (_locked <> 1) THEN
+      IF NOT EXISTS (SELECT 1 FROM TriviaResponses WHERE QuestionKey = _questionKey AND ClientKey = _clientKey) THEN
+         INSERT INTO TriviaResponses (QuestionKey, ClientKey, ResponseCode)
+         VALUES (_questionKey, _clientKey, _responseCode);
+      ELSE
+         UPDATE TriviaResponses
+         SET ResponseCode = _responseCode
+         WHERE QuestionKey = _questionKey
+            AND ClientKey = _clientKey;
+      END IF;
+   END IF;
+END;
+
+DROP PROCEDURE IF EXISTS LockTriviaQuestion;
+CREATE PROCEDURE LockTriviaQuestion(_questionId int, _sessionToken varchar(4))
+DETERMINISTIC
+BEGIN
+   DECLARE _sessionKey int;
+   DECLARE _questionKey int;
+
+   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+   SELECT QuestionKey INTO _questionKey FROM TriviaQuestions WHERE QuestionId = _questionId AND SessionKey = _sessionKey;
+
+   UPDATE TriviaQuestions
+   SET Locked = 1
+   WHERE QuestionKey = _questionKey;
+END;
+
+DROP FUNCTION IF EXISTS GetOneTriviaResponse;
+CREATE FUNCTION GetOneTriviaResponse(_questionId int, _sessionToken varchar(4), _clientId varchar(20)) RETURNS smallint
+DETERMINISTIC
+BEGIN
+   DECLARE _sessionKey int;
+   DECLARE _clientKey int;
+   DECLARE _questionKey int;
+   DECLARE _responseCode smallint;
+   
+   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+   SELECT ClientKey INTO _clientKey FROM Clients WHERE ClientId = _clientId;
+   SELECT QuestionKey INTO _questionKey FROM TriviaQuestions WHERE QuestionId = _questionId AND SessionKey = _sessionKey;
+ 
+
+   SELECT ResponseCode INTO _responseCode FROM TriviaResponses WHERE QuestionKey = _questionKey AND ClientKey = _clientKey;
+
+   RETURN _responseCode;
 END;

@@ -46,6 +46,31 @@ CREATE TABLE KaraokeTrackRequests (
     Secret smallint NOT NULL
 );
 
+DROP TABLE IF EXISTS TriviaQuestions;
+CREATE TABLE TriviaQuestions (
+    QuestionKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    QuestionId int NOT NULL,
+    SessionKey int NOT NULL,
+    Locked smallint NOT NULL
+);
+
+-- DROP TABLE IF EXISTS TriviaScoreBoard;
+-- CREATE TABLE TriviaScoreBoard (
+--     ScoreKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
+--     TriviaQuestionId int NOT NULL,
+--     SessionKey int NOT NULL,
+--     ClientKey int NOT NULL,
+--     ResponseCode smallint NOT NULL
+-- );
+
+DROP TABLE IF EXISTS TriviaResponses;
+CREATE TABLE TriviaResponses (
+    ResponseKey int NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    QuestionKey int NOT NULL,
+    ClientKey int NOT NULL,
+    ResponseCode smallint NOT NULL
+);
+
 DROP VIEW IF EXISTS KaraokeQueue;
 CREATE VIEW KaraokeQueue AS
 SELECT req.RequestKey AS RequestKey,
@@ -60,3 +85,33 @@ INNER JOIN Sessions AS ses
 INNER JOIN Clients AS cli
     ON req.RequestingClientKey = cli.ClientKey
 ORDER BY req.RequestKey;
+
+-- DROP VIEW IF EXISTS AllTriviaQuestionResponses;
+-- CREATE VIEW AllTriviaQuestionResponses AS
+-- SELECT tsb.ScoreKey AS ScoreKey,
+-- tsb.TriviaQuestionId AS TriviaQuestionId,
+-- ses.SessionToken AS SessionToken,
+-- cli.ClientId AS ClientId,
+-- tsb.ResponseCode AS ResponseCode
+-- FROM TriviaScoreBoard AS tsb
+-- INNER JOIN Sessions AS ses
+--     ON tsb.SessionKey = ses.SessionKey
+-- INNER JOIN Clients AS cli
+--     ON tsb.ClientKey = cli.ClientKey
+-- ORDER BY tsb.ScoreKey;
+
+DROP VIEW IF EXISTS AllTriviaQuestionResponses;
+CREATE VIEW AllTriviaQuestionResponses AS
+SELECT tr.ResponseKey AS ResponseKey,
+tq.QuestionId AS QuestionId,
+ses.SessionToken AS SessionToken,
+cli.ClientId AS ClientId,
+tr.ResponseCode AS ResponseCode
+FROM TriviaResponses AS tr
+INNER JOIN TriviaQuestions AS tq
+    ON tq.QuestionKey = tr.QuestionKey
+INNER JOIN Sessions AS ses
+    ON tq.SessionKey = ses.SessionKey
+INNER JOIN Clients AS cli
+    ON tr.ClientKey = cli.ClientKey
+ORDER BY tr.ResponseKey;

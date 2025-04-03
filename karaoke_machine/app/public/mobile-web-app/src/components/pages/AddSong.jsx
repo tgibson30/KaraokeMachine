@@ -30,8 +30,9 @@ export default function AddSong() {
     const [error, setError] = useState();
 
     const  minSearchLength = 2;
-    let intervalId = 0;
-    let oldSearchText = '';
+    
+    const intervalId = useRef(undefined);
+    const oldSearchText = useRef('');
 
     const parentStyle = {
         display: 'flex',
@@ -106,13 +107,13 @@ export default function AddSong() {
         if (searchInput.length > 0) showClearButton(true);
         else showClearButton(false);
 
-        if (searchInput.length >= minSearchLength && intervalId === 0) {
-            intervalId = setInterval(() => runSearch(searchInputRef), 1000);
+        if (searchInput.length >= minSearchLength && !intervalId.current) {
+            intervalId.current = setInterval(() => runSearch(searchInputRef), 1000);
         } else if (searchInput.length < minSearchLength) {
             showSearchResults(false);
             setSearchActive(false);
-            if (intervalId !== 0) clearInterval(intervalId);
-            intervalId = 0;
+            if (intervalId.current) clearInterval(intervalId.current);
+            intervalId.current = undefined;
         }
     }
 
@@ -123,7 +124,7 @@ export default function AddSong() {
     function runSearch() {
         const newSearchText = searchInputRef.current.value;
 
-        if (oldSearchText !== newSearchText && newSearchText.length >= minSearchLength && !searchActive) {
+        if (oldSearchText.current !== newSearchText && newSearchText.length >= minSearchLength && !searchActive) {
             if (config.dev_mode) console.log("Searching for tracks. Search term:", newSearchText);
             setSearchActive(true);
             queryTracks(newSearchText, server.webAuthToken)
@@ -134,10 +135,10 @@ export default function AddSong() {
                     setSearchActive(false);
                 }
             })
-            oldSearchText = newSearchText;
+            oldSearchText.current = newSearchText;
         } else {
-            clearInterval(intervalId);
-            intervalId = 0;
+            clearInterval(intervalId.current);
+            intervalId.current = undefined;
         }
     }
 
@@ -145,8 +146,8 @@ export default function AddSong() {
         searchInputRef.current.value = '';
         setSearchActive(false);
         showSearchResults(false);
-        if (intervalId !== 0) clearInterval(intervalId);
-        intervalId = 0;
+        if (intervalId.current) clearInterval(intervalId.current);
+        intervalId.current = undefined;
         showClearButton(false);
     }
 

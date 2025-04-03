@@ -1,6 +1,7 @@
 const { broadcastToAllClients } = require('./socketUtils');
 const { getRandomSpotifyTrackFromPlaylist } = require('./Spotify');
-const { saveSessionCurrentModule, saveSessionModuleParams, getNextKaraokeTrack, getKaraokeQueue, markKaraokeTrackRequestPlaying, markKaraokeTrackRequestPlayed, saveSessionBasePlaylist } = require('./SQL');
+const { saveSessionCurrentModule, saveSessionModuleParams, getNextKaraokeTrack, getKaraokeQueue, markKaraokeTrackRequestPlaying, markKaraokeTrackRequestPlayed, saveSessionBasePlaylist, generateNextTriviaQuestionId } = require('./SQL');
+const { fetchTriviaQuestion, generateRandomIntArray } = require('./utils/triviaUtils');
 
 class StageManager {
     constructor(sessionToken, params){
@@ -57,6 +58,29 @@ class StageManager {
                 broadcastToAllClients(this.sessionToken, 'KarokeQueueUpdate', karaokeQueue);
 
                 break;
+            
+            case 'music_trivia_type1':
+                this.currentScene = 'music_trivia_type1';
+
+                this.currentSceneParams = {};
+                this.currentSceneParams.triviaQuestionId = await generateNextTriviaQuestionId(this.sessionToken);
+                this.currentSceneParams.trackId = await getRandomSpotifyTrackFromPlaylist(this.sessionToken, this.basePlaylistId);
+                this.currentSceneParams.triviaQuestion = await fetchTriviaQuestion();
+                this.currentSceneParams.answerOrder = generateRandomIntArray(4);
+                this.currentSceneParams.locked = false;
+                
+                if (!this.currentSceneParams.trackId) {
+                    this.errorFlag = true;
+                    this.errMsg = 'Failed to fetch track. Scene: music_trivia_type1';
+                    this.continueProgramFlag = false;
+                }
+
+                if (!this.currentSceneParams.triviaQuestion) {
+                    this.errorFlag = true;
+                    this.errMsg = 'Failed to fetch trivia question. Scene: music_trivia_type1';
+                    this.continueProgramFlag = false;
+                }
+                break;
 
             case 'error':
                 this.currentScene = 'error';
@@ -96,6 +120,11 @@ class StageManager {
         }
     }
 
+    updateCurrentSceneParams(attribute, value) {
+        this.currentSceneParams[attribute] = value;
+        saveSessionModuleParams(this.sessionToken, JSON.stringify(this.currentSceneParams));
+    }
+
     async getNextScene() {
         if (this.currentScene === 'karaoke') {
             const trackId = this.currentSceneParams.trackId;
@@ -119,6 +148,7 @@ class StageManager {
                 const track = await getNextKaraokeTrack(this.sessionToken);
                 if (track?.status !== 'ready') this.currentScene = 'discover_new_music';
             }
+            this.currentScene = 'music_trivia_type1';
         }
 
         return this.sceneSelector();

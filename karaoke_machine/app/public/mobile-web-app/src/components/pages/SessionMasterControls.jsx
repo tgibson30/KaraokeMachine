@@ -9,6 +9,11 @@ import HeaderBar from '../misc/HeaderBar';
 export default function SessionMasterControls() {
     const [config] = useContext(GlobalVariablesContext);
     const [server] = useContext(ServerContext);
+    const [currentScene, setCurrentScene] = useState(server.currentScene.scene);
+
+    useEffect(() => {
+        setCurrentScene(server.currentScene.scene);
+    },[server.currentScene.scene])
     
     const parentStyle = {
         display: 'flex',
@@ -57,12 +62,12 @@ export default function SessionMasterControls() {
         <div style={parentStyle}>
             <div style={containerStyle}>
                 <div style={columnStyle}>
-                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("StartSession")} disabled={!(server.currentScene.scene==='lobby')}><div style={buttonContainerStyle}><Icon icon="bi:play-fill" width="48" height="48" />Start Session</div></Button>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("StartSession")} disabled={!(currentScene === 'lobby')}><div style={buttonContainerStyle}><Icon icon="bi:play-fill" width="48" height="48" />Start Session</div></Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 2</Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 3</Button>
                 </div>
                 <div style={columnStyle}>
-                <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("SkipScene")} disabled={['startup', 'lobby', 'info_screen', 'discover_new_music'].indexOf(server.currentScene.scene) > -1}><div style={buttonContainerStyle}><Icon icon="bi:skip-end-fill" width="48" height="48" />Skip Current Scene</div></Button>
+                <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("SkipScene")} disabled={['startup', 'lobby', 'info_screen', 'discover_new_music'].indexOf(currentScene) > -1}><div style={buttonContainerStyle}><Icon icon="bi:skip-end-fill" width="48" height="48" />Skip Current Scene</div></Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 5</Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 6</Button>  
                 </div>

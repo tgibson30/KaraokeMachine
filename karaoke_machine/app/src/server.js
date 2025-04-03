@@ -24,7 +24,7 @@ if(DEV_MODE) {
 
 const { setupExpress } = require("./Express");
 const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
-const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, SessionMasterExists, saveUserData, getUserData } = require("./SQL");
+const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, SessionMasterExists, saveUserData, getUserData, submitTriviaResponse, getOneTriviaResponse, getAllTriviaQuestionResponses, lockTriviaQuestion } = require("./SQL");
 const { refreshAuthorizationToken, fetchAllTracksFromPlaylist } = require("./Spotify");
 const StageManager = require("./stagemanager");
 
@@ -56,10 +56,11 @@ io.on("connection", (socket) => {
 	});
 	
 	socket.on("InitializeRequest", async (req) => {
-		console.log("Initialize Request:", req);
+		//console.log("Initialize Request:", req);
+		console.log("Initialize request rececieved. SocketId:", socket.id);
 		const res = await handleInitializeConnectionRequest(req, socket.id);
 
-		console.log("Initialize Response:", res);
+		//console.log("Initialize Response:", res);
 		socket.emit( "InitializeResponse", res);
 
 		if (res.clientId && res.sessionToken) {
@@ -81,19 +82,19 @@ io.on("connection", (socket) => {
 	});
 
 	socket.on("NewSceneRequest", async (req) => {
-		console.log("New Scene Request: ", req);
+		//console.log("New Scene Request: ", req);
 		const stageManager = getStageManager(req.sessionToken);
 		let res = await stageManager.getNextScene();
-		console.log("New Scene Response:", res);
+		//console.log("New Scene Response:", res);
 		socket.emit("SceneResponse", res);
 		broadcastToAllClients(req.sessionToken, "NewScene", res);
 	});
 
 	socket.on("CurrentSceneRequest", async (req) => {
-		console.log("Current Scene Request: ", req);
+		//console.log("Current Scene Request: ", req);
 		const stageManager = getStageManager(req.sessionToken);
 		let res = await stageManager.getCurrentScene();
-		console.log("Current Scene Response:", res);
+		//console.log("Current Scene Response:", res);
 		socket.emit("SceneResponse", res);
 	});
 
@@ -182,6 +183,31 @@ io.on("connection", (socket) => {
 
 	socket.on("Broadcast", async (req) => {
 		await broadcastToAllClients(req.sessionToken, req.message, req.payload);
+	});
+
+	socket.on("SubmitTriviaResponse", async (req) => {
+		console.log(`Trivia response received!. SessionToken: ${req.sessionToken}, QuestionId: ${req.payload.triviaQuestionId}, ClientId: ${req.clientId}, ResponseCode: ${req.payload.responseCode}`);
+		await submitTriviaResponse(req.payload.triviaQuestionId, req.sessionToken, req.clientId, req.payload.responseCode);
+	});
+
+	socket.on("LockTriviaQuestion", async (req) => {
+		console.log(`Locking trivia question. SessionToken: ${req.sessionToken}, QuestionId: ${req.payload.triviaQuestionId}`);
+		await lockTriviaQuestion(req.payload.triviaQuestionId, req.sessionToken);
+		
+		const stageManager = getStageManager(req.sessionToken);
+		stageManager.updateCurrentSceneParams('locked',true);
+		const res = await stageManager.getCurrentScene();
+		broadcastToAllClients(req.sessionToken, "NewScene", res);
+	});
+
+	socket.on("GetOneTriviaResponse", async (triviaQuestionId, sessionToken, clientId, callback) => {
+		const userResponse = await getOneTriviaResponse(triviaQuestionId, sessionToken, clientId);
+		callback(userResponse);
+	});
+
+	socket.on("GetAllTriviaQuestionResponses", async (triviaQuestionId, sessionToken, callback) => {
+		const allResponses = await getAllTriviaQuestionResponses(triviaQuestionId, sessionToken);
+		callback(allResponses);
 	});
 });
 

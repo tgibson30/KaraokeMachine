@@ -96,6 +96,14 @@ export class Server {
         });
     }
 
+    getUserTriviaResponse(triviaQuestionId) {
+        return new Promise(async (resolve) => {
+            this.socket.emit("GetOneTriviaResponse", triviaQuestionId, this.sessionToken, this.clientId, (res) => {
+                resolve(res);
+            });
+        });
+    }
+
     setConnectionStatus(status, sessionToken, clientId) {
         this.connected = status;
 

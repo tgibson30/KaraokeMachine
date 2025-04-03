@@ -1,28 +1,33 @@
 
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import GlobalVariablesContext from '../../contexts/GlobalVariablesContext';
 import ServerContext from '../../contexts/ServerContext';
 import HeaderBar from '../misc/HeaderBar';
 import LiveKaraokeLyrics from '../misc/LiveKaraokeLyrics';
+import MusicTriviaType1 from '../misc/MusicTriviaType1';
 
 export default function LiveEvent() {
     const [config] = useContext(GlobalVariablesContext);
     const [server] = useContext(ServerContext);
 
-    const [currentScene, setScene] = useState();
-    let interval;
+    //const [currentScene, setScene] = useState();
+    const intervalId = useRef(undefined);
+    const scene = useRef();
+    const [rerenderKey, triggerRerender] = useState(0);
 
     useEffect(() => {
-        interval = setInterval(() => {
-            const serverSceneStr = JSON.stringify(server.currentScene);
-            const currentSceneStr = JSON.stringify(currentScene);
-            if (currentSceneStr !== serverSceneStr) setScene(server.currentScene);
+        intervalId.current = setInterval(() => {
+            if (JSON.stringify(server.currentScene) !== JSON.stringify(scene.current)) {
+                scene.current = server.currentScene;
+                if (config.dev_mode) console.log("Scene update detected! Now playing:", scene.current?.scene)
+                triggerRerender(key => key + 1);
+            }
         },500);
-        if (config.dev_mode) console.log("Interval set", interval);
+        if (config.dev_mode) console.log("Interval set", intervalId.current);
 
         return () => {
-            clearInterval(interval);
-            if (config.dev_mode) console.log("Interval cleared", interval)
+            clearInterval(intervalId.current);
+            if (config.dev_mode) console.log("Interval cleared", intervalId.current)
         }
     },[]);
 
@@ -50,9 +55,11 @@ export default function LiveEvent() {
     }
 
     function getInteractiveScene() {
-        switch(currentScene?.scene) {
+        switch(scene.current?.scene) {
             case 'karaoke':
                 return <LiveKaraokeLyrics />
+            case 'music_trivia_type1':
+                return <MusicTriviaType1 />
             default:
                 return <div style={{marginTop:'90%'}}>
                     <p style={defaultTextStyle}>Nothing to see here at the moment.</p>
@@ -64,7 +71,7 @@ export default function LiveEvent() {
 
     return <>
         <HeaderBar header={'Live'} />
-        <div style={parentStyle}>
+        <div key={rerenderKey} style={parentStyle}>
             <div style={containerStyle}>
                 {getInteractiveScene()}
             </div>

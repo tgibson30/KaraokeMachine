@@ -1,73 +1,110 @@
-import config from "../../../../shared/client_config.json" with { type: 'json' };
-import { useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import GlobalVariablesContext from "../../contexts/GlobalVariablesContext";
 import ServerContext from "../../contexts/ServerContext";
-import { getLyrics, LyricsDrawer } from "../../../../shared/lyricsUtils";
+import { findActiveLyricNum, getLyrics } from "../../../../shared/lyricsUtils";
+import ActionButton from "./ActionButton";
 
 export default function LiveKaraokeLyrics() {
     const [config] = useContext(GlobalVariablesContext);
     const [server] = useContext(ServerContext);
+    const [lyrics, setLyrics] = useState();
+    const [activeLyricIndex, setActiveLyricIndex] = useState(-1);
+    const [autoScrollActive, setAutoScrollActive] = useState(true);
 
-    const canvasRef = useRef(null)
+    const currScrollY = useRef(window.scrollY);
+    const checkScrollInterval = useRef(undefined);
+    const listenForScrollEvents = useRef(true);
 
     useEffect(() => {
-        return () => {
-            server.removeTrackPositionUpdateEvent();
-        }
-    },[]);
-    
-    let trackTime = undefined;
-    let lyricsDrawer = undefined;
-    let lasttime, timedelta;
-    let reqId;
-    let ctx;
-
-    function setup() {
-        if (config.dev_mode) console.log("Setting up LiveKaraokeLyrics...");
-
-        const canvas = canvasRef.current;
-        ctx = canvas.getContext('2d');
-        canvas.style.width = '100%';
-        canvas.style.height = '100%';
-        canvas.width = canvas.offsetWidth * 2;
-        canvas.height = canvas.offsetHeight * 2;
-
         const sceneParams = JSON.parse(server.currentScene.params);
         getLyrics(sceneParams.trackId, server.sessionToken, server.clientId)
         .then((lyrics) => {
-            lyricsDrawer = new LyricsDrawer(lyrics, ctx, {fontSize:52, screenBufferSize: 5, globalYPositionOffset:-50});
-            reqId = window.requestAnimationFrame(update);
-            if (config.dev_mode) console.log("Animation frame initialized. ReqId:",reqId);
+            setLyrics(lyrics);
+
+            server.setupTrackPositionUpdateEvent((res) => {
+                if (res.trackTime > -1) {
+                    const index = findActiveLyricNum(lyrics, res.trackTime);
+                    setActiveLyricIndex(index);
+                }
+            });
+            if (config.dev_mode) console.log("PlayingTrackPosition listener set!")
         });
 
-        server.setupTrackPositionUpdateEvent((res) => {
-            trackTime = res.trackTime;
-        })
-    }
-
-    async function update(timestamp) {
-        if (!lasttime) lasttime = timestamp;
-        timedelta = timestamp-lasttime;
-
-        ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
-
-        lyricsDrawer.draw(trackTime?trackTime:-1, timedelta, 1);
-
-        lasttime = timestamp;
-        window.requestAnimationFrame(update);
-    }
-
+        window.addEventListener("scroll", handleScroll);
+      
+        // we no longer need to listen for the track time update event if component is unmounted
+        // so remove the listener on component unmount
+        return () => {
+            server.removeTrackPositionUpdateEvent();
+            if (config.dev_mode) console.log("PlayingTrackPosition listener removed.");
+            window.removeEventListener("scroll", handleScroll);
+            if (checkScrollInterval.current) clearInterval(checkScrollInterval.current);
+        }
+    },[]);
 
     useEffect(() => {
-        setup();
+        if (autoScrollActive) scrollToLyric(activeLyricIndex);
+    },[activeLyricIndex]);
 
-        return () => {
-            cancelAnimationFrame(reqId);
-            if (config.dev_mode) console.log("Animation frame cancelled. ReqId:",reqId);
+    function handleScroll() {
+        if (listenForScrollEvents.current) {
+            //if (config.dev_mode) console.log("User-initialted scroll detected. Autoscroll deactivated.");
+            setAutoScrollActive(false);
         }
-    },[])
+    }
 
-    return <div style={{height: '100%'}}>
-        <canvas ref={canvasRef} />
-    </div>
+    function handleButtonPress() {
+        setAutoScrollActive(true);
+        if (config.dev_mode) console.log("Autoscroll re-activated!");
+        scrollToLyric(Math.max(activeLyricIndex, 0));
+    }
+
+    function scrollToLyric(index) {
+        const lyricElement = document.getElementById('lyric-'+index);
+        if (lyricElement) {
+            listenForScrollEvents.current = false;
+            lyricElement.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center'
+            });
+            currScrollY.current = window.scrollY;
+
+            // set up detection for the autoscrolling event, so we know when scrollIntoView is finished
+            // that way we can separate user scroll events from autoscroll events
+            if (checkScrollInterval.current) clearInterval(checkScrollInterval.current); // if the last check interval has not cleared itself yet somehow clear it
+            checkScrollInterval.current = setInterval(() => {
+                if (currScrollY.current === window.scrollY) {
+                    clearInterval(checkScrollInterval.current);
+                    listenForScrollEvents.current = true;
+                }
+                currScrollY.current = window.scrollY;
+            }, 50);
+        }
+    }
+
+    const activeTextStyle = {
+        fontSize: 28,
+        color: 'white',
+        fontWeight: 120
+    }
+
+    const inavtiveTextStyle = {
+        fontSize: 28,
+        color: 'grey',
+        fontWeight: 120
+    }
+    
+    const buttonStyle = {
+        position: 'fixed',
+        bottom: 80,
+        right: 20,
+        iconPostion: {left: '54%', right: '46%'}
+    }
+
+    return <>
+        <div style={{height:'46vh'}}></div>
+        {lyrics?lyrics.map(line => <p id={'lyric-'+line.lyricNum} key={line.lyricNum} style={(line.lyricNum===activeLyricIndex)?activeTextStyle:inavtiveTextStyle}>{line.lyric}</p>):<p>Loading...</p>}
+        <div style={{height:'46vh'}}></div>
+        {!autoScrollActive?<ActionButton action={handleButtonPress} style={buttonStyle} size={48} iconSize={40} icon="bi:play-fill"/>:<></>}
+    </>
 }

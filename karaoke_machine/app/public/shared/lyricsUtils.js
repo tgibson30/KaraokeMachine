@@ -5,9 +5,8 @@ else origin = document.location.origin;
 
 export async function getLyrics(trackId, sessionToken, clientId) {
     const lyricsURL = `${origin}/karaokemachine/lyrics?trackId=${trackId}`;
-    console.log(lyricsURL)
-    
-    console.log(`Fetching lyrics for track '${trackId}'`);
+
+    if (config.dev_mode) console.log(`Fetching lyrics for track '${trackId}'`, lyricsURL);
     const res = await fetch (lyricsURL, {
         method: "GET",
         headers: {
@@ -16,26 +15,48 @@ export async function getLyrics(trackId, sessionToken, clientId) {
         }
     })
     if (res.status === 200) {
-        console.log("Lyrics recieved!");
         const data = await res.json();
-        return parseLyrics(data.lyrics);
+        const parsedLyrics = parseLyrics(data.lyrics);
+        if (config.dev_mode) console.log("Lyrics recieved!", parsedLyrics);
+        return parsedLyrics;
     } else {
-        console.log("Unable to retrieve lyrics");
+        if (config.dev_mode) console.error("Unable to retrieve lyrics");
     }
 }
 
 function parseLyrics(rawStr) {
-    const lyrics = rawStr.split('\n').map(line => {
+    const lines = rawStr.split('\n');
+    const lyrics = [];
+    let lyricNum = 0;
+
+    for (const line of lines) {
         const openBracketNdx = line.indexOf("[");
         const closeBracketNdx = line.indexOf("]");
         const timeStr = line.substring(openBracketNdx+1, closeBracketNdx);
-        let lyric
+
+        let lyric;
         if (line.charAt(closeBracketNdx+1) === ' ') lyric = line.substring(closeBracketNdx+2);
         else lyric = line.substring(closeBracketNdx+1);
-        return {timestamp: convertToMillis(timeStr), lyric: lyric};
-    });
+
+        lyrics.push({lyricNum: lyricNum, timestamp: convertToMillis(timeStr), lyric: lyric?lyric:"♪"});
+        lyricNum++;
+    }
+
     return lyrics;
 }
+
+// function parseLyrics(rawStr) {
+//     const lyrics = rawStr.split('\n').map(line => {
+//         const openBracketNdx = line.indexOf("[");
+//         const closeBracketNdx = line.indexOf("]");
+//         const timeStr = line.substring(openBracketNdx+1, closeBracketNdx);
+//         let lyric
+//         if (line.charAt(closeBracketNdx+1) === ' ') lyric = line.substring(closeBracketNdx+2);
+//         else lyric = line.substring(closeBracketNdx+1);
+//         return {timestamp: convertToMillis(timeStr), lyric: lyric};
+//     });
+//     return lyrics;
+// }
 
 function convertToMillis(time) {
     const min = parseInt(time.substring(0,2))*60000;
@@ -43,10 +64,9 @@ function convertToMillis(time) {
     return min+sec;
 }
 
-export function structureTitle(title, params) {
-    const fontSize = params?.fontSize?params.fontSize:20;
+export function structureTitle(title, ctx, fontSize, screenBufferSize) {
 
-    const titleArr  = breakUpLine(title, fontSize);
+    const titleArr = breakUpLine(title, ctx, fontSize, screenBufferSize);
     let indexOffset = Math.floor(titleArr.length/2) * -1;
 
     const newTitle = [];
@@ -58,15 +78,18 @@ export function structureTitle(title, params) {
     return newTitle;
 }
 
-function breakUpLine(line, ctx, fontSize, screenBufferSize) {
+export function breakUpLine(line, ctx, font, bufferSize, params) {
     ctx.save();
-    const match = /(?<value>\d+\.?\d*)/;
-    ctx.font = ctx.font.replace(match, fontSize);
+    // const match = /(?<value>\d+\.?\d*)/;
+    // ctx.font = ctx.font.replace(match, fontSize);
+
+    ctx.font = font;
 
     let lineIndex = 0;
     const lineArr = [""];
-    const maxWidth = ctx.canvas.width - (2*screenBufferSize);
+    const maxWidth = params?.maxWidth?params.maxWidth - (2*bufferSize):ctx.canvas.width - (2*bufferSize);
 
+    // break up single words that on thier own exceed the defined screen width
     const words = line.split(" ");
     const longWordIndicies = getIndicies(words, word => ctx.measureText(word).width > maxWidth);
     if (longWordIndicies.length > 0) {
@@ -157,10 +180,8 @@ export class LyricsDrawer {
         ctx.restore();
     }
 
-    structureLyrics(lyrics, ctx, fontSize, screenBufferSize, startingOffset) {
+    structureLyrics(lyrics, ctx, font, screenBufferSize, startingOffset) {
         ctx.save();
-        const match = /(?<value>\d+\.?\d*)/;
-        ctx.font = ctx.font.replace(match, fontSize);
     
         let newLyrics = [];
         const maxWidth = ctx.canvas.width - (2*screenBufferSize);
@@ -168,7 +189,7 @@ export class LyricsDrawer {
         for (let i = 0; i < lyrics.length; i++) {
             const lineWidth = ctx.measureText(lyrics[i].lyric).width;
             if (lineWidth > maxWidth) {
-                const brokenLyrics = breakUpLine(lyrics[i].lyric, ctx, fontSize, screenBufferSize);
+                const brokenLyrics = breakUpLine(lyrics[i].lyric, ctx, font, screenBufferSize);
                 for (let j = 0; j < brokenLyrics.length; j++) {
                     newLyrics.push({ lineGroup: i, timestamp: lyrics[i].timestamp, lyric: brokenLyrics[j] })
                 }
@@ -211,4 +232,9 @@ export class LyricsDrawer {
     
         return {activeLyricLine:activeLyricLine, firstActiveLineIndex:firstActiveLineIndex}
     }
+}
+
+export function findActiveLyricNum(lyrics, trackTime) {
+    if (trackTime < 0) return -1;
+    else return lyrics.findLastIndex(lyric => trackTime >= lyric.timestamp);
 }

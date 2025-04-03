@@ -12,7 +12,6 @@ export default function GetUserInfo({joinSession}) {
 
     const [nameInput, setNameInput] = useState('');
 
-
     function handleSubmit(event) {
         event.preventDefault();
 

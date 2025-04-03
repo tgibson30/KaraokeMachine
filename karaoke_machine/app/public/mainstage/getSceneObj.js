@@ -4,6 +4,7 @@ import { GettingStartedInfo_Module } from "./scenes/GettingStartedInfo.js";
 import { DiscoverNewMusic_Module } from "./scenes/DiscoverNewMusic.js";
 import { Error_Module } from "./scenes/Error.js";
 import { Karaoke_Scene } from "./scenes/Karaoke.js";
+import { MusicTriviaType1_Scene } from "./scenes/MusicTriviaType1.js";
 
 export function getSceneObj(moduleStr, params) {
     let moduleObj = undefined;
@@ -23,6 +24,9 @@ export function getSceneObj(moduleStr, params) {
             break;
         case "karaoke":
             moduleObj = new Karaoke_Scene(params);
+            break;
+        case "music_trivia_type1":
+            moduleObj = new MusicTriviaType1_Scene(params);
             break;
         case "error":
             moduleObj = new Error_Module(params);

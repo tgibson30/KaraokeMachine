@@ -310,6 +310,34 @@ async function getUserData(clientId) {
 	return userData;
 }
 
+async function generateNextTriviaQuestionId(sessionToken) {
+	querystr = `SELECT GenerateNextTriviaQuestionId('${sessionToken}') AS nextId;`;
+	const [rows] = await sql.execute(querystr);
+	return rows[0]["nextId"];
+}
+
+async function submitTriviaResponse(questionId, sessionToken, clientId, responseCode) {
+	querystr = `CALL SubmitTriviaResponse('${questionId}','${sessionToken}','${clientId}','${responseCode}');`;
+	await sql.execute(querystr);
+}
+
+async function lockTriviaQuestion(questionId, sessionToken) {
+	querystr = `CALL LockTriviaQuestion('${questionId}','${sessionToken}');`;
+	await sql.execute(querystr);
+}
+
+async function getOneTriviaResponse(questionId, sessionToken, clientId) {
+	querystr = `SELECT GetOneTriviaResponse('${questionId}','${sessionToken}','${clientId}') AS responseCode;`;
+	const [rows] = await sql.execute(querystr);
+	return rows[0]?rows[0]["responseCode"]:null;
+}
+
+async function getAllTriviaQuestionResponses(questionId, sessionToken) {
+	querystr = `SELECT ResponseKey AS responseKey, QuestionId AS triviaQuestionId, SessionToken AS sessionToken, ClientId AS clientId, ResponseCode AS responseCode FROM AllTriviaQuestionResponses WHERE SessionToken = '${sessionToken}' AND QuestionId = ${questionId};`;
+	const [rows] = await sql.execute(querystr);
+	return rows;
+}
+
 module.exports = {
 	addTrack2TrackCache,
 	addTrack2KaraokeQueue,
@@ -355,5 +383,10 @@ module.exports = {
 	getNextRequestedKaraokeTrack2Process,
 	advanceKaraokeTrackRequestStatus,
 	saveUserData,
-	getUserData
+	getUserData,
+	submitTriviaResponse,
+	generateNextTriviaQuestionId,
+	getOneTriviaResponse,
+	getAllTriviaQuestionResponses,
+	lockTriviaQuestion
 };

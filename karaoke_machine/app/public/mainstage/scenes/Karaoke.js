@@ -3,6 +3,8 @@ import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { getLyrics } from "../utilites/getLyrics.js";
 import { getArtistsFromMetadata, getTrackInfo } from "../utilites/SpotifyPlayer.js";
 
+//TODO: convert to using LyricsDrawer from lyricsUtils
+
 export class Karaoke_Scene {
     constructor(params) {
         this.sceneType = "Karaoke_Scene";
