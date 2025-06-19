@@ -4,13 +4,15 @@ import { Icon } from "@iconify/react";
 export default function RequestStatusIndicator(params) {
 
     const indicatorStyle = {
+        position: 'relative',
         width: params.size,
         height: params.size,
         color: getColor(params.status),
         alignSelf: 'center',
         padding: 0,
-        marginRight: -3,
-        marginLeft: 4
+        // marginRight: -3,
+        // marginLeft: 4,
+        right: -88
     }
 
     function getIndicator(status) {

@@ -83,9 +83,25 @@ export class ServerLink {
         this.socket.emit('Broadcast', req);
     }
 
+    lockTriviaQuestion(triviaQuestionId) {
+        return new Promise(async (resolve) => {
+            this.socket.emit("LockTriviaQuestion", triviaQuestionId, SESSIONTOKEN, (res) => {
+                resolve(res);
+            });
+        });
+    }
+
     requestAllTriviaQuestionResponses(triviaQuestionId) {
         return new Promise(async (resolve) => {
             this.socket.emit("GetAllTriviaQuestionResponses", triviaQuestionId, SESSIONTOKEN, (res) => {
+                resolve(res);
+            });
+        });
+    }
+
+    requestAllTriviaScores() {
+        return new Promise(async (resolve) => {
+            this.socket.emit("GetAllTriviaScores", SESSIONTOKEN, (res) => {
                 resolve(res);
             });
         });

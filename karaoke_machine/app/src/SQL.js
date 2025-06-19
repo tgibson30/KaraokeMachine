@@ -317,17 +317,17 @@ async function generateNextTriviaQuestionId(sessionToken) {
 }
 
 async function submitTriviaResponse(questionId, sessionToken, clientId, responseCode) {
-	querystr = `CALL SubmitTriviaResponse('${questionId}','${sessionToken}','${clientId}','${responseCode}');`;
+	querystr = `CALL SubmitTriviaResponse(${questionId},'${sessionToken}','${clientId}',${responseCode});`;
 	await sql.execute(querystr);
 }
 
 async function lockTriviaQuestion(questionId, sessionToken) {
-	querystr = `CALL LockTriviaQuestion('${questionId}','${sessionToken}');`;
+	querystr = `CALL LockTriviaQuestion(${questionId},'${sessionToken}');`;
 	await sql.execute(querystr);
 }
 
 async function getOneTriviaResponse(questionId, sessionToken, clientId) {
-	querystr = `SELECT GetOneTriviaResponse('${questionId}','${sessionToken}','${clientId}') AS responseCode;`;
+	querystr = `SELECT GetOneTriviaResponse(${questionId},'${sessionToken}','${clientId}') AS responseCode;`;
 	const [rows] = await sql.execute(querystr);
 	return rows[0]?rows[0]["responseCode"]:null;
 }
@@ -336,6 +336,16 @@ async function getAllTriviaQuestionResponses(questionId, sessionToken) {
 	querystr = `SELECT ResponseKey AS responseKey, QuestionId AS triviaQuestionId, SessionToken AS sessionToken, ClientId AS clientId, ResponseCode AS responseCode FROM AllTriviaQuestionResponses WHERE SessionToken = '${sessionToken}' AND QuestionId = ${questionId};`;
 	const [rows] = await sql.execute(querystr);
 	return rows;
+}
+
+async function getAllTriviaScores(sessionToken) {
+	querystr = `SELECT ClientId AS clientId, SessionToken AS sessionToken, Score AS score FROM AllTriviaScores WHERE SessionToken = '${sessionToken}';`;
+	const [rows] = await sql.execute(querystr);
+	
+	const scores = rows.map(scoreObj => {
+		return {...scoreObj, score:parseInt(scoreObj.score)};
+	})
+	return scores;
 }
 
 module.exports = {
@@ -388,5 +398,6 @@ module.exports = {
 	generateNextTriviaQuestionId,
 	getOneTriviaResponse,
 	getAllTriviaQuestionResponses,
-	lockTriviaQuestion
+	lockTriviaQuestion,
+	getAllTriviaScores
 };

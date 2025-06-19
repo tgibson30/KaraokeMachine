@@ -19,7 +19,7 @@ export default function LiveEvent() {
         intervalId.current = setInterval(() => {
             if (JSON.stringify(server.currentScene) !== JSON.stringify(scene.current)) {
                 scene.current = server.currentScene;
-                if (config.dev_mode) console.log("Scene update detected! Now playing:", scene.current?.scene)
+                if (config.dev_mode) console.log("Scene update detected! Now playing:", scene.current?.scene, scene.current)
                 triggerRerender(key => key + 1);
             }
         },500);

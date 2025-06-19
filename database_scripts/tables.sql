@@ -114,4 +114,53 @@ INNER JOIN Sessions AS ses
     ON tq.SessionKey = ses.SessionKey
 INNER JOIN Clients AS cli
     ON tr.ClientKey = cli.ClientKey
-ORDER BY tr.ResponseKey;
+ORDER BY ResponseKey;
+
+DROP VIEW IF EXISTS AllTriviaScores;
+CREATE VIEW AllTriviaScores AS
+WITH CLIENT_SCORES AS (
+    SELECT cli.ClientId AS ClientId,
+    SUM(CASE WHEN tr.ResponseCode = 0 THEN 1 ELSE 0 END) AS SCORE
+    FROM TriviaResponses AS tr
+    INNER JOIN Clients AS cli
+        ON tr.ClientKey = cli.ClientKey
+    GROUP BY ClientId
+)
+SELECT cli.ClientId AS ClientId,
+ses.SessionToken AS SessionToken,
+CASE WHEN cs.SCORE IS NULL THEN 0 ELSE cs.SCORE END AS Score
+FROM Clients AS cli
+LEFT OUTER JOIN Sessions AS ses
+    ON cli.SessionKey = ses.SessionKey
+LEFT OUTER JOIN CLIENT_SCORES cs
+    ON cli.ClientId = cs.ClientId
+WHERE  cli.ClientType = 'user';
+
+-- DROP VIEW IF EXISTS AllTriviaQuestionResponses;
+-- CREATE VIEW AllTriviaQuestionResponses AS
+-- WITH CLIENT_SCORES AS (
+--     SELECT cli.ClientId AS ClientId,
+--     SUM(CASE WHEN tr.ResponseCode = 0 THEN 1 ELSE 0 END) AS SCORE
+--     FROM TriviaResponses AS tr
+--     INNER JOIN Clients AS cli
+--         ON tr.ClientKey = cli.ClientKey
+--     GROUP BY ClientId
+-- )
+-- SELECT 
+-- cli.ClientId AS ClientId,
+-- ses.SessionToken AS SessionToken,
+-- tr.ResponseKey AS ResponseKey,
+-- tq.QuestionId AS QuestionId,
+-- tr.ResponseCode AS ResponseCode,
+-- CASE WHEN cs.SCORE IS NULL THEN 0 ELSE cs.SCORE END AS Score
+-- FROM Clients AS cli
+-- LEFT OUTER JOIN TriviaResponses AS tr
+--     ON cli.ClientKey = tr.ClientKey
+-- LEFT OUTER JOIN TriviaQuestions AS tq
+--     ON tq.QuestionKey = tr.QuestionKey
+-- LEFT OUTER JOIN Sessions AS ses
+--     ON cli.SessionKey = ses.SessionKey
+-- LEFT OUTER JOIN CLIENT_SCORES cs
+--     ON cli.ClientId = cs.ClientId
+-- WHERE  cli.ClientType = 'user'
+-- ORDER BY tr.ResponseKey;

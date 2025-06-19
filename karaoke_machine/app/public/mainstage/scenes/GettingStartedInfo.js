@@ -110,7 +110,8 @@ export class GettingStartedInfo_Module {
 
         const text_height = 75;
         const text_window = 0.3*text_height;
-        ctx.fillStyle = "rgba(0, 0, 0)"; 
+        //ctx.fillStyle = "rgba(0, 0, 0)"; 
+        ctx.fillStyle = "#160224"; // Match background color
         ctx.fillRect(dynamic_text_x, -this.screenHeight/2, 800, Math.abs((-this.screenHeight/2) - text_y + text_height));
         ctx.fillRect(dynamic_text_x, text_y + text_window, 800, Math.abs(text_y + text_window - this.screenHeight/2));
 

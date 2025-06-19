@@ -6,7 +6,7 @@ export function ClickToStart_Overlay(ctx, alpha) {
     const screenHeight = ctx.canvas.height;
     const overlayAlpha = alpha*0.90;
 
-    ctx.fillStyle = 'rgba(0, 0, 0,' + overlayAlpha + ')';
+    ctx.fillStyle = 'rgba(16, 2, 26,' + overlayAlpha + ')';
     ctx.fillRect(-screenWidth/2, -screenHeight/2, screenWidth, screenHeight);
 
     ctx.font = "8rem " + FONT;

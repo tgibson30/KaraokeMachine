@@ -1,10 +1,13 @@
 import config from "../../shared/client_config.json" with { type: 'json' };
 import { breakUpLine } from "../../shared/lyricsUtils.js";
 import { decodeTriviaQuestion } from "../../shared/miscUtils.js";
-import { FONT } from "../../shared/settings.js";
+import { DEBUG_MODE, FONT } from "../../shared/settings.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
+import { ScoreScreen } from "../overlays/ScoreScreen.js";
 import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
-import { UserIcon } from "../utilites/UserIcon.js";
+import { generateUserIcons } from "../utilites/UserIcon.js";
+
+//TODO: Add more styling, implement trivia score board
 
 export class MusicTriviaType1_Scene {
     constructor(params) {
@@ -55,10 +58,11 @@ export class MusicTriviaType1_Scene {
 
         this.trackId = params.trackId;
         this.trackInfo = undefined;
-        this.responseSubmissionDuration = 2000//20000;
+        this.responseSubmissionDuration = 10000;
         this.timer = this.responseSubmissionDuration;
         this.timerVisible = false;
         this.timerYOffeset = 20;
+        this.delayTimer = 2000;
         this.endSceneTimer = 3000;
 
         this.answerRevealAnimationPhase = 0;
@@ -66,8 +70,10 @@ export class MusicTriviaType1_Scene {
         this.answerAnimationPhase = 0;
         this.userResponseRevealAnimationPhase = 0;
         this.easeInOutFunc = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-        this.userIcons = this.generateUserIcons(USERLIST);
+        this.userIcons = generateUserIcons(this.ctx, USERLIST, 25, this.font);
         console.log(this.userIcons);
+        this.showUserScorePhase = 0;
+        this.scoreScreen;
     }
 
     async update(timestamp, timedelta) {
@@ -87,24 +93,36 @@ export class MusicTriviaType1_Scene {
         if (this.openingAnimationPhase >= 1 && this.answerAnimationPhase < 1) this.answerAnimationPhase += timedelta/1000;
         if (this.timerVisible && this.timer > 0) this.timer -= timedelta;
         if (this.timer <= 0 && !this.showAnswer) {
-            //TODO: tell server to lock the trivia question
-            SERVER.requestAllTriviaQuestionResponses(this.triviaQuestionId)
+            SERVER.lockTriviaQuestion(this.triviaQuestionId)
             .then((res) => {
-                this.userResponses = res;
-                console.log(this.userResponses);
-                this.responsesReady = true;
+                if (DEBUG_MODE) console.log("Trivia quesiton locked. Question ID: ", this.triviaQuestionId);
+
+                SERVER.requestAllTriviaQuestionResponses(this.triviaQuestionId)
+                .then((res) => {
+                    this.userResponses = res;
+                    console.log("Responses received:",this.userResponses);
+
+                    SERVER.requestAllTriviaScores()
+                    .then((res) => {
+                        console.log("Scores received:",res);
+                        this.scoreScreen = new ScoreScreen(this.ctx, this.userResponses, res);
+                        this.responsesReady = true;
+                    })
+                })
             })
             this.showAnswer = true;
         }
         if (this.answerRevealAnimationPhase < 1 && this.showAnswer && this.responsesReady) this.answerRevealAnimationPhase += timedelta/250;
         if (this.answerRevealAnimationPhase >= 1 && this.userResponseRevealAnimationPhase < 1) this.userResponseRevealAnimationPhase += timedelta/1000;
-        if (this.userResponseRevealAnimationPhase >= 1) this.endSceneTimer -= timedelta;
+        if (this.userResponseRevealAnimationPhase >= 1 && this.delayTimer > 0) this.delayTimer -= timedelta;
+        if (this.delayTimer <= 0 && this.showUserScorePhase < 1) this.showUserScorePhase += timedelta/500;
+        if (this.showUserScorePhase >= 1) this.endSceneTimer -= timedelta;
 
         this.drawScreen(this.opacity, timedelta);
 
         if ((this.endSceneTimer <= 0 || SKIP_SCENE) && !this.finalizeScene) {
-            //AUDIO_MANAGER.setTrack(null, "SILENCE", {fadeTime:5000});
-            //this.finalizeScene = true;
+            AUDIO_MANAGER.setTrack(null, "SILENCE", {fadeTime:5000});
+            this.finalizeScene = true;
         } else if (this.finalizeScene && this.opacity <= 0 && AUDIO_MANAGER.transitionComplete) {
             this.sceneComplete = true;
             SKIP_SCENE = false;
@@ -125,7 +143,7 @@ export class MusicTriviaType1_Scene {
             };
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
             const startPos = Math.floor(this.trackInfo.duration*0.25);
-            //AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:6000})
+            if (!await AUDIO_MANAGER.isPlaying()) AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:6000})
         }
 
         if (AUDIO_MANAGER.ready) this.ready = true;
@@ -141,9 +159,10 @@ export class MusicTriviaType1_Scene {
     drawScreen (alpha, timedelta) {
         const ctx = this.ctx
         ctx.clearRect(0,0,ctx.canvas.width, ctx.canvas.height);
+        const u = this.easeInOutFunc(this.showUserScorePhase);
 
         ctx.save();
-        ctx.translate(ctx.canvas.width/2, ctx.canvas.height/2);
+        ctx.translate(ctx.canvas.width/2, ctx.canvas.height/2 - (u*ctx.canvas.height));
         ctx.globalAlpha = alpha;
 
         this.drawHeader(ctx, timedelta);
@@ -152,6 +171,13 @@ export class MusicTriviaType1_Scene {
         this.drawTimer(ctx, timedelta);
 
         ctx.restore();
+
+        if (this.scoreScreen && this.showUserScorePhase > 0) {
+            ctx.save();
+            ctx.translate(ctx.canvas.width/2, ctx.canvas.height/2 + ((1-u)*ctx.canvas.height));
+            this.scoreScreen.update(alpha, timedelta);
+            ctx.restore();
+        }
     }
 
     drawHeader(ctx, timedelta) {
@@ -234,7 +260,7 @@ export class MusicTriviaType1_Scene {
         const boxWidth = 800;
         const boxHeight = 300;
         const spacing = 50;
-        const yOffset = 200+(50*this.question.length-3);
+        const yOffset = 150+(50*this.question.length-3);
         const borderColorRGB = '128, 128, 128'
         ctx.font = this.answerFont;
         ctx.lineWidth = 6;
@@ -395,7 +421,7 @@ export class MusicTriviaType1_Scene {
     }
 
     drawUserResponses(responseCode, ctx) {
-        const spacing = 20;
+        const spacing = 40;
         const totalResponses = this.userResponses.reduce(
             (accumulator, userResponse) => {
                 if (userResponse.responseCode === responseCode) return accumulator + 1;
@@ -412,7 +438,7 @@ export class MusicTriviaType1_Scene {
                 for (const userIcon of this.userIcons) {
                     if (userIcon.clientId === userResponse.clientId) {
                         ctx.save();
-                        if (totalResponses > 0) ctx.translate((-spacing*(maxResponseIndex-1))*(maxResponseIndex-responseIndex-midIndex) + (spacing*(maxResponseIndex-1))*(responseIndex-midIndex),0);
+                        if (totalResponses > 0) ctx.translate(-spacing*(maxResponseIndex-responseIndex-midIndex) + spacing*(responseIndex-midIndex),0);
                         userIcon.iconObj.drawIcon(this.userResponseRevealAnimationPhase);
                         ctx.restore();
                     }
@@ -438,15 +464,15 @@ export class MusicTriviaType1_Scene {
         ctx.restore();
     }
 
-    generateUserIcons(userList) {
-        const icons = [];
-        for (let user of userList) {
-            const icon = {
-                clientId: user.clientId,
-                iconObj: new UserIcon(this.ctx, user.userData, this.font, 25, {showName: false})
-            }
-            icons.push(icon);
-        }
-        return icons;
-    }
+    // generateUserIcons(userList) {
+    //     const icons = [];
+    //     for (let user of userList) {
+    //         const icon = {
+    //             clientId: user.clientId,
+    //             iconObj: new UserIcon(this.ctx, user.userData, this.font, 25, {showName: false})
+    //         }
+    //         icons.push(icon);
+    //     }
+    //     return icons;
+    // }
 }

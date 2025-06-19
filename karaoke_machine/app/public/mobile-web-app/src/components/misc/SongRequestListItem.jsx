@@ -7,6 +7,8 @@ import UserIcon from "./UserIcon";
 import ServerContext from "../../contexts/ServerContext";
 import RequestStatusIndicator from "./RequestStatusIndicator";
 
+//TODO: fix handling of long titles and artists (ex we don't talk about bruno)
+
 export default function SongRequestListItem(params) {
     const [trackMetadata, setTrackMetadata] = useState();
     const [userData, setUserData] = useState();
@@ -16,7 +18,7 @@ export default function SongRequestListItem(params) {
     const parentStyle = {
         marginBottom: 10,
         padding: 0,
-        width: '100%',
+        width: '94%',
         opacity: params.status==='played'?0.4:1
     }
 

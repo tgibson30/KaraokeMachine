@@ -43,6 +43,7 @@ export class Startup_Module {
 
         // clear previous text
         const textWidth = ctx.measureText(title).width;
+        ctx.globalCompositeOperation = 'xor';
         ctx.fillText(title, -textWidth/2, 0);
         
         ctx.shadowBlur=10;

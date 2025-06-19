@@ -1,5 +1,5 @@
 import config from "../../shared/client_config.json" with { type: 'json' };
-import { DEBUG_MODE, FONT } from "../../shared/settings.js";
+import { DEBUG_MODE, FONT, BACKGROUND_COLOR } from "../../shared/settings.js";
 import { saveSessionVariables } from "../../shared/sessionVariableUtils.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { MusicCard } from "../overlays/MusicCard.js";
@@ -47,7 +47,7 @@ export class Lobby_Module {
             y: this.ctx.canvas.height/2 - 180,
             width: this.QRCodeSize,
             height: this.QRCodeSize,
-            colorDark : "#000000",
+            colorDark : BACKGROUND_COLOR,
             colorLight : "#FFFFFF"
         });
     }
@@ -69,7 +69,7 @@ export class Lobby_Module {
         const gradient = ctx.createLinearGradient(0, -divHeight, 0, divHeight);
 
         gradient.addColorStop(0, "rgb(176, 39, 255)");
-        gradient.addColorStop(0.55*alpha, "black");
+        gradient.addColorStop(0.55*alpha, BACKGROUND_COLOR);
         ctx.fillStyle = gradient;
         ctx.fillRect(-divWidth/2,-divHeight/2,divWidth,divHeight);
 
@@ -116,7 +116,7 @@ export class Lobby_Module {
         let divlength = 2.2 * screenHeight/4;
         ctx.fillRect(-2, -startpos + yOffset, 4, divlength);
         
-        ctx.fillStyle = "black";
+        ctx.fillStyle = BACKGROUND_COLOR;
         ctx.fillRect(-50,-25 + yOffset,100,150);
         
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")"; 

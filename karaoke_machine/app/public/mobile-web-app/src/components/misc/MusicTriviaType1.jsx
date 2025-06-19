@@ -11,6 +11,7 @@ export default function MusicTriviaType1() {
     const [answers, setAnswers] = useState();
     const [answerSubmitted, setAnswerSubmitted] = useState(-1);
     const [lastResponseCheckComplete, setLastResponseCheckComplete] = useState(false);
+    const [rerenderKey, triggerRerender] = useState(0);
 
     const triviaQuestionId = useRef();
     const canSubmitAnswer = useRef(true);
@@ -18,6 +19,7 @@ export default function MusicTriviaType1() {
     useEffect(() => {
         const sceneParams = JSON.parse(server.currentScene.params);
         triviaQuestionId.current = sceneParams.triviaQuestionId;
+        canSubmitAnswer.current = !sceneParams.locked;
 
         const decodedQuestion = decodeTriviaQuestion(sceneParams.triviaQuestion);
         const correctAnswer = decodedQuestion.correct_answer;
@@ -49,6 +51,7 @@ export default function MusicTriviaType1() {
             if (lastResponseCode) {
                 setAnswerSubmitted(lastResponseCode);
                 canSubmitAnswer.current = false;
+                triggerRerender(key => key + 1);
             }
             setLastResponseCheckComplete(true);
         })
@@ -60,6 +63,7 @@ export default function MusicTriviaType1() {
             console.log("handleResponseSubmission")
             server.sendRequest("SubmitTriviaResponse", {triviaQuestionId: triviaQuestionId.current, responseCode: responseCode});
             canSubmitAnswer.current = false;
+            triggerRerender(key => key + 1);
         }
     }
     
@@ -104,7 +108,7 @@ export default function MusicTriviaType1() {
     }
 
     return <>
-        <div style={parentStyle}>
+        <div style={parentStyle} key={rerenderKey}>
             <div style={containerStyle}>
                 {answers?
                 <>

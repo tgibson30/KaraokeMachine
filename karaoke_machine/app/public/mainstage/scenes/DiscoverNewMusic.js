@@ -15,7 +15,6 @@ export class DiscoverNewMusic_Module {
         this.fadein = true;
         this.fadeout = false;
         this.opacity = 0;
-        this.endbuffertime = 3000;
         this.ready = false;
 
         this.trackId = params.trackId;
@@ -34,20 +33,22 @@ export class DiscoverNewMusic_Module {
             return;
         }
 
-        if (this.opacity < 1 && this.fadein) this.opacity += timedelta/3000;
+        if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1500;
         else if (this.fadein) {
             this.fadein = false;
         } else if (this.finalizeScene && this.opacity > 0) {
-            this.opacity = Math.max(this.opacity - timedelta/3000, 0);
+            this.opacity = Math.max(this.opacity - timedelta/1500, 0);
         }
 
         this.drawScreen(this.opacity, timedelta);
 
         this.playTimeout -= timedelta;
         if (this.playTimeout <= 0 && !this.finalizeScene) {
-            AUDIO_MANAGER.setTrack(null, "SILENCE", {fadeTime:5000});
+            //AUDIO_MANAGER.setTrack(null, "SILENCE", {fadeTime:5000});
             this.finalizeScene = true;
-        } else if (this.finalizeScene && this.opacity <= 0 && AUDIO_MANAGER.transitionComplete) {
+        //} else if (this.finalizeScene && this.opacity <= 0 && AUDIO_MANAGER.transitionComplete) {
+        } else if (this.finalizeScene && this.opacity <= 0) {
+
             this.sceneComplete = true;
         }
     }
@@ -66,7 +67,7 @@ export class DiscoverNewMusic_Module {
             };
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
             const startPos = Math.floor(this.trackInfo.duration*0.25);
-            AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:6000})
+            AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:3500})
         }
 
         if (AUDIO_MANAGER.ready) this.ready = true;

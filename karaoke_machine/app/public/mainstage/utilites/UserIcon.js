@@ -1,6 +1,8 @@
 import config from "../../../shared/client_config.json" with { type: 'json' };
 import { easeInOutBack } from "./animationFunctions.js";
 
+//TODO: Update lobby to use this class
+
 export class UserIcon {
     constructor(ctx, userData, font, size, params) {
         this.ctx = ctx;
@@ -66,4 +68,16 @@ export class UserIcon {
 
         ctx.restore();
     }
+}
+
+export function generateUserIcons(ctx, userList, size, font) {
+    const icons = [];
+    for (let user of userList) {
+        const icon = {
+            clientId: user.clientId,
+            iconObj: new UserIcon(ctx, user.userData, font, size, {showName: false})
+        }
+        icons.push(icon);
+    }
+    return icons;
 }
