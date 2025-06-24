@@ -145,9 +145,9 @@ export class Karaoke_Scene {
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.filter = "blur(20px)";
+        ctx.filter = "blur(200px)";
         ctx.drawImage(this.trackInfo.albumArt, -this.screenWidth/2, -this.screenWidth/2, this.screenWidth, this.screenWidth);
-        ctx.fillStyle = "rgba(0, 0, 0, " + alpha*0.5 + ")";
+        ctx.fillStyle = "rgba(0, 0, 0, " + alpha*0.2 + ")";
         ctx.fillRect(-this.screenWidth/2, -this.screenWidth/2, this.screenWidth, this.screenWidth)
         ctx.restore();
 

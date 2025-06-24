@@ -34,7 +34,7 @@ export class ScoreScreen {
     update(alpha, timedelta) {
 
         if (this.barPhase < 1) this.barPhase += timedelta/1500
-        else if (this.barPhase >= 1 && this.correctAnswerPhase < 1) this.correctAnswerPhase += timedelta/1000;
+        else if (this.barPhase >= 1 && this.correctAnswerPhase < 1) this.correctAnswerPhase += timedelta/750;
 
         this.drawScreen(alpha);
     }
@@ -86,7 +86,7 @@ export class ScoreScreen {
     drawUserIcons() {
         const ctx = this.ctx;
         ctx.save();
-        ctx.translate(-this.iconGroupingWidth/2, this.axisYPos + 70);
+        ctx.translate(-this.iconGroupingWidth/2 + 20, this.axisYPos + 70);
 
         for (const userIcon of this.userIcons) {
             userIcon.iconObj.drawIcon(this.barPhase);
@@ -100,7 +100,7 @@ export class ScoreScreen {
         const ctx = this.ctx;
         ctx.save();
         ctx.fillStyle = 'rgb(255, 255, 255)';
-        ctx.translate(-this.iconGroupingWidth/2 - this.spacing - 10, 0);
+        ctx.translate(-this.iconGroupingWidth/2 - this.spacing + 10, 0);
 
         const u = this.easeInOutFunc(this.barPhase);
         const w = this.easeInOutFunc(this.correctAnswerPhase);

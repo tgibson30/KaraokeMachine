@@ -140,14 +140,14 @@ class StageManager {
         else if (this.currentScene === 'startup') this.currentScene = 'lobby';
         else if (this.currentScene === 'lobby') this.currentScene = 'info_screen';
         else { // these scenes can be run any number of times
-            if (this.currentScene === 'info_screen') this.currentScene = 'discover_new_music';
-            else if (this.currentScene === 'discover_new_music') this.currentScene = 'music_trivia_type1';
+            if (this.currentScene === 'info_screen') this.currentScene = 'music_trivia_type1';
+            //else if (this.currentScene === 'discover_new_music') this.currentScene = 'music_trivia_type1';
             else if (this.currentScene === 'music_trivia_type1') this.currentScene = 'karaoke';
-            else if (this.currentScene === 'karaoke') this.currentScene = 'discover_new_music';
+            else if (this.currentScene === 'karaoke') this.currentScene = 'music_trivia_type1';
 
             if (this.currentScene === 'karaoke') {
                 const track = await getNextKaraokeTrack(this.sessionToken);
-                if (track?.status !== 'ready') this.currentScene = 'discover_new_music';
+                if (track?.status !== 'ready') this.currentScene = 'music_trivia_type1';
             }
         }
 

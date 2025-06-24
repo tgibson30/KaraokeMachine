@@ -6,15 +6,14 @@ export class DiscoverNewMusic_Module {
     constructor(params) {
         this.sceneType = "DiscoverNewMusic";
         this.ctx = params.ctx;
-        this.screenWidth = this.ctx.canvas.width;
-        this.screenHeight = this.ctx.canvas.height;
 
         this.finalizeScene = false;
         this.sceneComplete = false;
         this.font = FONT;
-        this.fadein = true;
-        this.fadeout = false;
+        this.fadeinPhase = true;
+        this.fadeout = (params?.fadeout !== undefined)?params.fadeout:true;
         this.opacity = 0;
+        this.flyoutPhase = 0;
         this.ready = false;
 
         this.trackId = params.trackId;
@@ -25,6 +24,8 @@ export class DiscoverNewMusic_Module {
         this.artistScrollText = "";
         this.titleScrollXPos = 0;
         this.artistScrollXPos = 0;
+
+        this.easeInOutFunc = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
     }
 
     async update(timestamp, timedelta) {
@@ -33,10 +34,12 @@ export class DiscoverNewMusic_Module {
             return;
         }
 
-        if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1500;
-        else if (this.fadein) {
-            this.fadein = false;
-        } else if (this.finalizeScene && this.opacity > 0) {
+        if (this.opacity < 1 && this.fadeinPhase) this.opacity += timedelta/1500;
+        else if (this.fadeinPhase) {
+            this.fadeinPhase = false;
+        } else if (this.finalizeScene && !this.fadeout && this.flyoutPhase < 1) {
+            this.flyoutPhase += timedelta/1000;
+        } else if (this.finalizeScene && this.fadeout && this.opacity > 0) {
             this.opacity = Math.max(this.opacity - timedelta/1500, 0);
         }
 
@@ -44,11 +47,8 @@ export class DiscoverNewMusic_Module {
 
         this.playTimeout -= timedelta;
         if (this.playTimeout <= 0 && !this.finalizeScene) {
-            //AUDIO_MANAGER.setTrack(null, "SILENCE", {fadeTime:5000});
             this.finalizeScene = true;
-        //} else if (this.finalizeScene && this.opacity <= 0 && AUDIO_MANAGER.transitionComplete) {
-        } else if (this.finalizeScene && this.opacity <= 0) {
-
+        } else if (this.finalizeScene && ((!this.fadeout && this.flyoutPhase >= 1) || (this.fadeout && this.opacity <= 0))) {
             this.sceneComplete = true;
         }
     }
@@ -74,7 +74,7 @@ export class DiscoverNewMusic_Module {
 
         if (!USER_INTERACTION_SET) {
             ctx.save();
-            ctx.translate(this.screenWidth/2, this.screenHeight/2);
+            ctx.translate(this.ctx.canvas.width/2, this.ctx.canvas.height/2);
             ClickToStart_Overlay(ctx, 1);
             ctx.restore();
         }
@@ -82,17 +82,23 @@ export class DiscoverNewMusic_Module {
 
     drawScreen (alpha, timedelta) {
         const ctx = this.ctx
-        ctx.clearRect(0,0,this.screenWidth,this.screenHeight);
-
         ctx.save();
-        ctx.translate(this.screenWidth/2, this.screenHeight/2);
+
+        if (!this.fadeout) {
+            const u = this.easeInOutFunc(this.flyoutPhase);
+            const offset = Math.max(this.ctx.canvas.width, this.ctx.canvas.height) * u;
+            ctx.translate(0, -offset);
+        }
+
+        ctx.clearRect(0,0,this.ctx.canvas.width,this.ctx.canvas.height);
+        ctx.translate(this.ctx.canvas.width/2, this.ctx.canvas.height/2);
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.filter = "blur(20px)";
-        ctx.drawImage(this.trackInfo.albumArt, -this.screenWidth/2, -this.screenWidth/2, this.screenWidth, this.screenWidth);
-        ctx.fillStyle = "rgba(0, 0, 0, " + alpha*0.5 + ")";
-        ctx.fillRect(-this.screenWidth/2, -this.screenWidth/2, this.screenWidth, this.screenWidth)
+        ctx.filter = "blur(200px)";
+        ctx.drawImage(this.trackInfo.albumArt, -this.ctx.canvas.width/2, -this.ctx.canvas.width/2, this.ctx.canvas.width, this.ctx.canvas.width);
+        ctx.fillStyle = "rgba(0, 0, 0, " + alpha*0.10 + ")";
+        ctx.fillRect(-this.ctx.canvas.width/2, -this.ctx.canvas.width/2, this.ctx.canvas.width, this.ctx.canvas.width)
         ctx.restore();
 
         this.drawTextParallax(ctx, alpha, timedelta);
@@ -116,8 +122,8 @@ export class DiscoverNewMusic_Module {
         const titleWidth = this.ctx.measureText(this.trackInfo.title + " ").width;
         const artistWidth = this.ctx.measureText(this.trackInfo.artist + " ").width;
 
-        const Ntitle = Math.ceil(this.screenWidth/titleWidth);
-        const Nartist = Math.ceil(this.screenWidth/artistWidth);
+        const Ntitle = Math.ceil(this.ctx.canvas.width/titleWidth);
+        const Nartist = Math.ceil(this.ctx.canvas.width/artistWidth);
 
         // the generation of the scroll text only needs to be done once
         if (!this.titleScrollText || !this.artistScrollText) {
@@ -128,18 +134,18 @@ export class DiscoverNewMusic_Module {
                 this.artistScrollText = this.artistScrollText + this.trackInfo.artist + " ";
             }
 
-            this.titleScrollXPos = -this.screenWidth/2 - (Ntitle * titleWidth);
-            this.artistScrollXPos = -this.screenWidth/2;
+            this.titleScrollXPos = -this.ctx.canvas.width/2 - (Ntitle * titleWidth);
+            this.artistScrollXPos = -this.ctx.canvas.width/2;
         }
 
-        this.titleScrollXPos += (this.screenWidth/scrollFilghtTime)*timedelta;
-        if (this.titleScrollXPos >= -this.screenWidth/2) {
-            this.titleScrollXPos = -this.screenWidth/2 - (Ntitle * titleWidth);
+        this.titleScrollXPos += (this.ctx.canvas.width/scrollFilghtTime)*timedelta;
+        if (this.titleScrollXPos >= -this.ctx.canvas.width/2) {
+            this.titleScrollXPos = -this.ctx.canvas.width/2 - (Ntitle * titleWidth);
         }
 
-        this.artistScrollXPos -= (this.screenWidth/scrollFilghtTime)*timedelta;
-        if (this.artistScrollXPos <= (-this.screenWidth/2 - (Nartist * artistWidth))) {
-            this.artistScrollXPos = -this.screenWidth/2;
+        this.artistScrollXPos -= (this.ctx.canvas.width/scrollFilghtTime)*timedelta;
+        if (this.artistScrollXPos <= (-this.ctx.canvas.width/2 - (Nartist * artistWidth))) {
+            this.artistScrollXPos = -this.ctx.canvas.width/2;
         }
 
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha*0.07 + ")";
@@ -147,15 +153,15 @@ export class DiscoverNewMusic_Module {
         ctx.lineWidth = 15;
         const textMetrics = ctx.measureText(this.titleScrollText);
         const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
-        const numRows = (this.screenHeight/textHeight) + 1;
+        const numRows = (this.ctx.canvas.height/textHeight) + 1;
 
         let line = "TITLE";
         for (let i = 0; i < numRows; i++) {
             if (line === "TITLE") {
-                ctx.fillText(this.titleScrollText,this.titleScrollXPos,(((this.screenHeight/numRows)*i)-this.screenHeight/2 )+ textHeight/2);
+                ctx.fillText(this.titleScrollText,this.titleScrollXPos,(((this.ctx.canvas.height/numRows)*i)-this.ctx.canvas.height/2 )+ textHeight/2);
                 line = "ARTIST"
             } else if (line === "ARTIST") {
-                ctx.strokeText(this.artistScrollText,this.artistScrollXPos,(((this.screenHeight/numRows)*i)-this.screenHeight/2) + textHeight/2);
+                ctx.strokeText(this.artistScrollText,this.artistScrollXPos,(((this.ctx.canvas.height/numRows)*i)-this.ctx.canvas.height/2) + textHeight/2);
                 line = "TITLE"
             }
         }
@@ -173,7 +179,6 @@ export class DiscoverNewMusic_Module {
         // title
         ctx.font = "4rem " + this.font;
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")";
-        //ctx.fillText(this.trackInfo.title, -450, 500);
         ctx.fillText(this.trackInfo.title, -ctx.measureText(this.trackInfo.title).width/2, 500);
         
         // artist

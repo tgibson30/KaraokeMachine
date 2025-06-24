@@ -1,11 +1,12 @@
 import config from "../../shared/client_config.json" with { type: 'json' };
 import { breakUpLine } from "../../shared/lyricsUtils.js";
 import { decodeTriviaQuestion } from "../../shared/miscUtils.js";
-import { DEBUG_MODE, FONT } from "../../shared/settings.js";
+import { BACKGROUND_COLOR, DEBUG_MODE, FONT } from "../../shared/settings.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { ScoreScreen } from "../overlays/ScoreScreen.js";
 import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
 import { generateUserIcons } from "../utilites/UserIcon.js";
+import { DiscoverNewMusic_Module } from "./DiscoverNewMusic.js";
 
 //TODO: Add more styling, implement trivia score board
 
@@ -13,18 +14,23 @@ export class MusicTriviaType1_Scene {
     constructor(params) {
         this.sceneType = "music_trivia_type1";
         this.ctx = params.ctx;
+        this.errFlag = false;
+        this.errMsg = undefined;
+
+        this.dicoverNewMusicModule = new DiscoverNewMusic_Module({...params, fadeout: false});
 
         this.finalizeScene = false;
         this.sceneComplete = false;
         this.font = FONT;
         this.fadein = true;
         this.fadeout = false;
-        this.opacity = 0;
+        this.opacity = 1;
         this.endbuffertime = 3000;
         this.ready = false;
 
         this.triviaQuestionId = params.triviaQuestionId;
         this.questionFont = "6rem " + this.font;
+        console.log(params);
         this.decodedQuestion = decodeTriviaQuestion(params.triviaQuestion);
         this.question = breakUpLine(this.decodedQuestion.question, this.ctx, this.questionFont, 75);
         this.correctAnswer = this.decodedQuestion.correct_answer;
@@ -82,14 +88,18 @@ export class MusicTriviaType1_Scene {
             return;
         }
 
-        if (this.opacity < 1 && this.fadein) this.opacity += timedelta/1000;
-        else if (this.fadein) {
-            this.fadein = false;
-        } else if (this.finalizeScene && this.opacity > 0) {
+        // play the discover new music scene first
+        if (!this.dicoverNewMusicModule.sceneComplete) {
+            if (this.dicoverNewMusicModule.finalizeScene)this.drawScreen(this.opacity, timedelta); // start drawing the trivia screen if the DNM scene is about to finish up
+            await this.dicoverNewMusicModule.update(timestamp, timedelta);
+            return;
+        }
+
+        if (this.finalizeScene && this.opacity > 0) {
             this.opacity = Math.max(this.opacity - timedelta/3000, 0);
         }
 
-        if (this.openingAnimationPhase < 1 && this.opacity >= 1) this.openingAnimationPhase += timedelta/2500;
+        if (this.openingAnimationPhase < 1) this.openingAnimationPhase += timedelta/2500;
         if (this.openingAnimationPhase >= 1 && this.answerAnimationPhase < 1) this.answerAnimationPhase += timedelta/1000;
         if (this.timerVisible && this.timer > 0) this.timer -= timedelta;
         if (this.timer <= 0 && !this.showAnswer) {
@@ -132,21 +142,22 @@ export class MusicTriviaType1_Scene {
     async setupScene(timestamp, timedelta) {
         const ctx = this.ctx;
 
-        if (!this.trackInfo) {
-            const trackResp = await getTrackInfo(this.trackId);
-            this.trackInfo = {
-                id: this.trackId,
-                title: trackResp.name,
-                artist: trackResp.artists[0].name,
-                albumArt: new Image(),
-                duration: trackResp.duration_ms
-            };
-            this.trackInfo.albumArt.src = trackResp.album.images[0].url;
-            const startPos = Math.floor(this.trackInfo.duration*0.25);
-            if (!await AUDIO_MANAGER.isPlaying()) AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:6000})
-        }
+        // if (!this.trackInfo) {
+        //     const trackResp = await getTrackInfo(this.trackId);
+        //     this.trackInfo = {
+        //         id: this.trackId,
+        //         title: trackResp.name,
+        //         artist: trackResp.artists[0].name,
+        //         albumArt: new Image(),
+        //         duration: trackResp.duration_ms
+        //     };
+        //     this.trackInfo.albumArt.src = trackResp.album.images[0].url;
+        //     const startPos = Math.floor(this.trackInfo.duration*0.25);
+        //     if (!await AUDIO_MANAGER.isPlaying()) AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:6000})
+        // }
 
-        if (AUDIO_MANAGER.ready) this.ready = true;
+        // if (AUDIO_MANAGER.ready) this.ready = true;
+        this.ready = true;
 
         if (!USER_INTERACTION_SET) {
             ctx.save();
@@ -165,9 +176,9 @@ export class MusicTriviaType1_Scene {
         ctx.translate(ctx.canvas.width/2, ctx.canvas.height/2 - (u*ctx.canvas.height));
         ctx.globalAlpha = alpha;
 
-        this.drawHeader(ctx, timedelta);
-        this.drawQuestion(ctx, timedelta);
-        this.drawResponses(ctx, timedelta);
+        this.drawHeader(ctx);
+        this.drawQuestion(ctx);
+        this.drawResponses(ctx);
         this.drawTimer(ctx, timedelta);
 
         ctx.restore();
@@ -180,7 +191,7 @@ export class MusicTriviaType1_Scene {
         }
     }
 
-    drawHeader(ctx, timedelta) {
+    drawHeader(ctx) {
         ctx.save();
         const header = "Music Trivia";
 
@@ -219,7 +230,7 @@ export class MusicTriviaType1_Scene {
         ctx.restore();
     }
 
-    drawQuestion(ctx, timedelta) {
+    drawQuestion(ctx) {
         ctx.save();
 
         ctx.font = this.questionFont;
@@ -254,14 +265,16 @@ export class MusicTriviaType1_Scene {
         ctx.restore();
     }
 
-    drawResponses(ctx, timedelta) {
+    drawResponses(ctx) {
         ctx.save();
 
         const boxWidth = 800;
         const boxHeight = 300;
         const spacing = 50;
         const yOffset = 150+(50*this.question.length-3);
-        const borderColorRGB = '128, 128, 128'
+        const borderColor = {r:225, g:225, b:225};
+        const backgroundColor = {r:95, g:10, b:95};
+
         ctx.font = this.answerFont;
         ctx.lineWidth = 6;
         let textMetrics;
@@ -273,7 +286,13 @@ export class MusicTriviaType1_Scene {
             const uC = (4*t-2);
             const uD = (4*t-3);
 
-            ctx.strokeStyle = "rgba(" + borderColorRGB + "," + uA + ")"; 
+            ctx.fillStyle = "rgba(" + backgroundColor.r + "," + backgroundColor.g + "," + backgroundColor.b + "," + uA + ")";
+            ctx.strokeStyle = "rgba(" + borderColor.r + "," + borderColor.g + "," + borderColor.b + "," + uA + ")";
+
+            ctx.beginPath();
+            ctx.roundRect(-boxWidth-spacing/2 + 20, -boxHeight-spacing/2+yOffset + 20, boxWidth, boxHeight, 10);
+            ctx.fill();
+
             ctx.beginPath();
             ctx.roundRect(-boxWidth-spacing/2, -boxHeight-spacing/2+yOffset, boxWidth, boxHeight, 10);
             ctx.stroke();
@@ -287,7 +306,15 @@ export class MusicTriviaType1_Scene {
             }
             ctx.restore();
 
-            ctx.strokeStyle = "rgba(" + borderColorRGB + "," + uB + ")";
+
+            //ctx.fillStyle = "rgba(" + backgroundColorRGB + "," + uB + ")";
+            ctx.fillStyle = "rgba(" + backgroundColor.r + "," + backgroundColor.g + "," + backgroundColor.b + "," + uB + ")";
+            ctx.strokeStyle = "rgba(" + borderColor.r + "," + borderColor.g + "," + borderColor.b + "," + uB + ")";
+            
+            ctx.beginPath();
+            ctx.roundRect(spacing/2 + 20, -boxHeight-spacing/2+yOffset + 20, boxWidth, boxHeight, 10);
+            ctx.fill();
+
             ctx.beginPath();
             ctx.roundRect(spacing/2, -boxHeight-spacing/2+yOffset, boxWidth, boxHeight, 10);
             ctx.stroke();
@@ -301,7 +328,14 @@ export class MusicTriviaType1_Scene {
             }
             ctx.restore();
 
-            ctx.strokeStyle = "rgba(" + borderColorRGB + "," + uC + ")";
+            //ctx.fillStyle = "rgba(" + backgroundColorRGB + "," + uC + ")";
+            ctx.fillStyle = "rgba(" + backgroundColor.r + "," + backgroundColor.g + "," + backgroundColor.b + "," + uC + ")";
+            ctx.strokeStyle = "rgba(" + borderColor.r + "," + borderColor.g + "," + borderColor.b + "," + uC + ")";
+            
+            ctx.beginPath();
+            ctx.roundRect(-boxWidth-spacing/2 + 20, spacing/2+yOffset + 20, boxWidth, boxHeight, 10);
+            ctx.fill();
+
             ctx.beginPath();
             ctx.roundRect(-boxWidth-spacing/2, spacing/2+yOffset, boxWidth, boxHeight, 10);
             ctx.stroke();
@@ -315,7 +349,14 @@ export class MusicTriviaType1_Scene {
             }
             ctx.restore();
 
-            ctx.strokeStyle = "rgba(" + borderColorRGB + "," + uD + ")";
+            //ctx.fillStyle = "rgba(" + backgroundColorRGB + "," + uD + ")";
+            ctx.fillStyle = "rgba(" + backgroundColor.r + "," + backgroundColor.g + "," + backgroundColor.b + "," + uD + ")";
+            ctx.strokeStyle = "rgba(" + borderColor.r + "," + borderColor.g + "," + borderColor.b + "," + uD + ")";
+            
+            ctx.beginPath();
+            ctx.roundRect(spacing/2 + 20, spacing/2+yOffset + 20, boxWidth, boxHeight, 10);
+            ctx.fill();
+
             ctx.beginPath();
             ctx.roundRect(spacing/2, spacing/2+yOffset, boxWidth, boxHeight, 10);
             ctx.stroke();
@@ -331,13 +372,21 @@ export class MusicTriviaType1_Scene {
 
         } else {
             const u = this.answerRevealAnimationPhase;
-            const incorrectTextColorRGB = 'rgb(' + (255*(1-u) + 64*u) + ',' + (255*(1-u) + 64*u) + ',' + (255*(1-u) + 64*u) + ')';
-            const incorrectBorderColorRGB = 'rgb(' + (128*(1-u) + 64*u) + ',' + (128*(1-u) + 64*u) + ',' + (128*(1-u) + 64*u) + ')';
+            const incorrectTextColorRGB = 'rgb(' + (255*(1-u) + 125*u) + ',' + (255*(1-u) + 125*u) + ',' + (255*(1-u) + 125*u) + ')';
             const correctTextColorRGB = "rgb(255, 255, 255)";
-            const correctBoxColorRGB = 'rgb(' + (128*(1-u)) + ',' + (128*(1-u) + 255*u) + ',' + (128*(1-u)) + ')';
+
+            const incorrectBorderColorRGB = 'rgb(' + (borderColor.r*(1-u) + borderColor.r*0.5*u) + ',' + (borderColor.g*(1-u) + borderColor.g*0.5*u) + ',' + (borderColor.b*(1-u) + borderColor.b*0.5*u) + ')';
+            const correctBorderColorRGB = 'rgb(' + (borderColor.r*(1-u) + 0*u) + ',' + (borderColor.g*(1-u) + 255*u) + ',' + (borderColor.b*(1-u) + 0*u) + ')';
+
+            const incorrectFillColorRGB = 'rgb(' + (backgroundColor.r*(1-u) + backgroundColor.r*0.5*u) + ',' + (backgroundColor.g*(1-u) + backgroundColor.g*0.5*u) + ',' + (backgroundColor.b*(1-u) + backgroundColor.b*0.5*u) + ')';
+            const correctFillColorRGB = 'rgb(' + (backgroundColor.r*(1-u)) + ',' + (backgroundColor.g*(1-u) + 128*u) + ',' + (backgroundColor.b*(1-u)) + ')';
 
             ctx.save();
-            ctx.strokeStyle = this.answerA.correct?correctBoxColorRGB:incorrectBorderColorRGB;
+            ctx.strokeStyle = this.answerA.correct?correctBorderColorRGB:incorrectBorderColorRGB;
+            ctx.fillStyle = this.answerA.correct?correctFillColorRGB:incorrectFillColorRGB;
+            ctx.beginPath();
+            ctx.roundRect(-boxWidth-spacing/2 + 20, -boxHeight-spacing/2+yOffset + 20, boxWidth, boxHeight, 10);
+            ctx.fill();
             ctx.beginPath();
             ctx.roundRect(-boxWidth-spacing/2, -boxHeight-spacing/2+yOffset, boxWidth, boxHeight, 10);
             ctx.stroke();
@@ -353,11 +402,15 @@ export class MusicTriviaType1_Scene {
                 ctx.fillText(this.answerA.structuredText[i], -textMetrics.width/2, (textHeight/2) - ((textHeight/4)*this.answerA.structuredText.length-1) + (i*textHeight));
             }
             ctx.translate(0, boxHeight/2);
-            this.drawUserResponses(this.answerA.responseCode, ctx, timedelta);
+            this.drawUserResponses(this.answerA.responseCode, ctx);
             ctx.restore();
             
             ctx.save();
-            ctx.strokeStyle = this.answerB.correct?correctBoxColorRGB:incorrectBorderColorRGB; 
+            ctx.strokeStyle = this.answerB.correct?correctBorderColorRGB:incorrectBorderColorRGB; 
+            ctx.fillStyle = this.answerB.correct?correctFillColorRGB:incorrectFillColorRGB;
+            ctx.beginPath();
+            ctx.roundRect(spacing/2 + 20, -boxHeight-spacing/2+yOffset + 20, boxWidth, boxHeight, 10);
+            ctx.fill();
             ctx.beginPath();
             ctx.roundRect(spacing/2, -boxHeight-spacing/2+yOffset, boxWidth, boxHeight, 10);
             ctx.stroke();
@@ -373,11 +426,15 @@ export class MusicTriviaType1_Scene {
                 ctx.fillText(this.answerB.structuredText[i], -textMetrics.width/2, (textHeight/2) - ((textHeight/4)*this.answerB.structuredText.length-1) + (i*textHeight));   
             }
             ctx.translate(0, boxHeight/2);
-            this.drawUserResponses(this.answerB.responseCode, ctx, timedelta);
+            this.drawUserResponses(this.answerB.responseCode, ctx);
             ctx.restore();
             
             ctx.save();
-            ctx.strokeStyle = this.answerC.correct?correctBoxColorRGB:incorrectBorderColorRGB; 
+            ctx.strokeStyle = this.answerC.correct?correctBorderColorRGB:incorrectBorderColorRGB; 
+            ctx.fillStyle = this.answerC.correct?correctFillColorRGB:incorrectFillColorRGB;
+            ctx.beginPath();
+            ctx.roundRect(-boxWidth-spacing/2 + 20, spacing/2+yOffset + 20, boxWidth, boxHeight, 10);
+            ctx.fill();
             ctx.beginPath();
             ctx.roundRect(-boxWidth-spacing/2, spacing/2+yOffset, boxWidth, boxHeight, 10);
             ctx.stroke();
@@ -393,11 +450,15 @@ export class MusicTriviaType1_Scene {
                 ctx.fillText(this.answerC.structuredText[i], -textMetrics.width/2, (textHeight/2) - ((textHeight/4)*this.answerC.structuredText.length-1) + (i*textHeight));
             }
             ctx.translate(0, boxHeight/2);
-            this.drawUserResponses(this.answerC.responseCode, ctx, timedelta);
+            this.drawUserResponses(this.answerC.responseCode, ctx);
             ctx.restore();
 
             ctx.save();
-            ctx.strokeStyle = this.answerD.correct?correctBoxColorRGB:incorrectBorderColorRGB;
+            ctx.strokeStyle = this.answerD.correct?correctBorderColorRGB:incorrectBorderColorRGB;
+            ctx.fillStyle = this.answerD.correct?correctFillColorRGB:incorrectFillColorRGB;
+            ctx.beginPath();
+            ctx.roundRect(spacing/2 + 20, spacing/2+yOffset + 20, boxWidth, boxHeight, 10);
+            ctx.fill();
             ctx.beginPath();
             ctx.roundRect(spacing/2, spacing/2+yOffset, boxWidth, boxHeight, 10);
             ctx.stroke();
@@ -413,7 +474,7 @@ export class MusicTriviaType1_Scene {
                 ctx.fillText(this.answerD.structuredText[i], -textMetrics.width/2, (textHeight/2) - ((textHeight/4)*this.answerD.structuredText.length-1) + (i*textHeight));
             }
             ctx.translate(0, boxHeight/2);
-            this.drawUserResponses(this.answerD.responseCode, ctx, timedelta);
+            this.drawUserResponses(this.answerD.responseCode, ctx);
             ctx.restore();
         }
 
