@@ -1,12 +1,12 @@
-import { VERSION, FONT } from "../../shared/settings.js";
+import { VERSION, FONT, BACKGROUND_COLOR } from "../../shared/settings.js";
 
-let ctx;
+//let ctx;
 
 export class Startup_Module {
     constructor( params ) {
         this.sceneType = "Startup";
         this.params = params;
-        ctx = params.ctx;
+        this.ctx = params.ctx;
 
         this.ready = true;
         this.sceneComplete = false;
@@ -24,14 +24,36 @@ export class Startup_Module {
             downstroke: false
         };
         this.waveset = [
-            {step: 0, wavelen: 1000, amp: 170, speed:300/1000, opacity: 0, plotdensity: 1}
+            {step: 0, wavelen: 1000, amp: 200, speed:300/1000, opacity: 0, plotdensity: 1}
             ,{step: 0, wavelen: 1000, amp: -100, speed:120/1000, opacity: 0, plotdensity: 1}
             ,{step: 0, wavelen: 1000, amp: 100, speed:200/1000, opacity: 0, plotdensity: 0.05}
             ,{step: 0, wavelen: 1000, amp: -50, speed:60/1000, opacity: 0, plotdensity: 1}
             ]
+
+        
+        // pre-construct the powered by images
+        const githubImage = new Image();
+        githubImage.src = '/assets/mdi--github.png';
+
+        const spotifyImage = new Image();
+        spotifyImage.src = '/assets/mdi--spotify.png';
+        
+        const openAIImage =  new Image();
+        openAIImage.src = '/assets/proicons--openai.png';
+        
+        const reactImage =  new Image();
+        reactImage.src = '/assets/akar-icons--react-fill.png';
+
+        this.poweredByImages = [
+            githubImage,
+            spotifyImage,
+            openAIImage,
+            reactImage
+        ]
     }
 
     drawTitle (timedelta) {
+        const ctx = this.ctx;
         ctx.save();
 
         let title = "Karaoke Machine"
@@ -43,8 +65,8 @@ export class Startup_Module {
 
         // clear previous text
         const textWidth = ctx.measureText(title).width;
-        ctx.globalCompositeOperation = 'xor';
-        ctx.fillText(title, -textWidth/2, 0);
+        // ctx.globalCompositeOperation = 'xor';
+        // ctx.fillText(title, -textWidth/2, 0);
         
         ctx.shadowBlur=10;
         ctx.fillStyle = "rgba(255, 255, 255, " + this.title_opacity + ")"; 
@@ -53,6 +75,7 @@ export class Startup_Module {
     }
 
     drawPeripherals(timedelta) {
+        const ctx = this.ctx;
         ctx.save();
 
         if (!this.fadeout && this.peripheral_opacity < 1) this.peripheral_opacity += (1/500)*timedelta;
@@ -62,16 +85,26 @@ export class Startup_Module {
         ctx.shadowBlur=0;
         
         const sessionToken = this.params.sessionToken;
-        const text = sessionToken + " | " + VERSION;
-        const textWidth = ctx.measureText(text).width;
+        const versiontext = sessionToken + " | " + VERSION;
+        let textWidth = ctx.measureText(versiontext).width;
         ctx.fillStyle = "rgba(255, 255, 255, " + this.peripheral_opacity + ")";
-        ctx.fillText(text,(ctx.canvas.width/2)-textWidth-50, (ctx.canvas.height/2)-50);
+        ctx.fillText(versiontext,(ctx.canvas.width/2)-textWidth-50, (ctx.canvas.height/2)-50);
 
+        const poweredbytext = "Powered by:";
+        textWidth = ctx.measureText(poweredbytext).width;
         ctx.fillText("Powered by:", 50-ctx.canvas.width/2, (ctx.canvas.height/2)-50);
+
+        ctx.globalAlpha = this.peripheral_opacity;
+
+        for (let i = 0; i < this.poweredByImages.length; i++) {
+            ctx.drawImage(this.poweredByImages[i], textWidth + 60-ctx.canvas.width/2 + (60*i), (ctx.canvas.height/2)-85, 50, 50);
+        }
+
         ctx.restore();
     }
 
     plotSine(xOffset, wavelength, amplitude, opacity) {
+        const ctx = this.ctx;
         ctx.save();
         let width = ctx.canvas.width;
         let height = ctx.canvas.height;
@@ -93,6 +126,8 @@ export class Startup_Module {
     }
 
     dotSine(xOffset, wavelength, amplitude, opacity, plotdensity) {
+        const ctx = this.ctx;
+
         let width = ctx.canvas.width;
         let height = ctx.canvas.height;
         let frequency = (2*Math.PI)/wavelength
@@ -109,6 +144,7 @@ export class Startup_Module {
     }
 
     drawPoint(x,y,opacity) {    
+        const ctx = this.ctx;
         ctx.save();        
         var radius = 2.5;
         ctx.beginPath();
@@ -122,6 +158,7 @@ export class Startup_Module {
     }
 
     sinewave(timedelta) {
+        const ctx = this.ctx;
         ctx.save();
         ctx.translate(-ctx.canvas.width/2, -ctx.canvas.height/2);
 
@@ -147,6 +184,7 @@ export class Startup_Module {
     }
 
     drawStatusSessionStatus(timedelta) {
+        const ctx = this.ctx;
         if (this.showSessionStatus) {
             ctx.save();
 
@@ -180,15 +218,49 @@ export class Startup_Module {
         }
     }
 
+    drawBackgroundElements() {
+        const ctx = this.ctx;
+        ctx.save();
+
+        ctx.globalAlpha = this.peripheral_opacity;
+
+        const dot1 = {x: -ctx.canvas.width/2, y: ctx.canvas.height/2, r: ctx.canvas.height*0.8};
+
+        const gradient1 = ctx.createRadialGradient(dot1.x, dot1.y, 25, dot1.x, dot1.y, dot1.r);
+        gradient1.addColorStop(0, "rgba(255,99,71,0.6)");
+        gradient1.addColorStop(1, BACKGROUND_COLOR);
+
+        ctx.beginPath();
+        ctx.arc(dot1.x, dot1.y,dot1.r,0,2*Math.PI);
+        ctx.fillStyle = gradient1;
+        ctx.fill();
+
+        const dot2 = {x: ctx.canvas.width/2, y: -ctx.canvas.height/2, r: ctx.canvas.height*0.8};
+
+        const gradient2 = ctx.createRadialGradient(dot2.x, dot2.y, 25, dot2.x, dot2.y, dot2.r);
+        gradient2.addColorStop(0, "rgba(0, 150, 255,0.6)");
+        gradient2.addColorStop(1, BACKGROUND_COLOR);
+
+        ctx.beginPath();
+        ctx.arc(dot2.x, dot2.y,dot2.r,0,2*Math.PI);
+        ctx.fillStyle = gradient2;
+        ctx.fill();
+
+        ctx.restore();
+    }
+
     canStartSession() {
         return STAGE_MASTER_JOINED && USER_INTERACTION_SET && SERVER_READY && WEB_PLAYER_READY;
     }
 
     async update(timestamp, timedelta) {
+        const ctx = this.ctx;
         ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         ctx.save();
 
         ctx.translate(ctx.canvas.width/2, ctx.canvas.height/2);
+
+        this.drawBackgroundElements();
 
         if (!this.fadeout && this.title_opacity < 1) this.drawTitle(timedelta);
         else {

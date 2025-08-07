@@ -52,33 +52,40 @@ export class Lobby_Module {
         });
     }
 
-    drawScreen(ctx, alpha, timedelta) {
-        const screenWidth = this.ctx.canvas.width;
-        const screenHeight = this.ctx.canvas.height;
+    drawScreen(alpha, timedelta) {
+        const ctx = this.ctx;
+        
+        const screenWidth = ctx.canvas.width;
+        const screenHeight = ctx.canvas.height;
 
         ctx.clearRect(0,0,screenWidth,screenHeight);
 
-        const xOffset = 0;
-        const yOffset = 0;
-        const divWidth = screenWidth - xOffset
-        const divHeight = 500;
-        let textWidth;
-        ctx.save();
-        //ctx.translate(-screenWidth/2, -screenHeight/2); // undo the original transformation really quick
-        ctx.translate(divWidth/2 + xOffset, divHeight/2 + 0);
-        const gradient = ctx.createLinearGradient(0, -divHeight, 0, divHeight);
+        this.drawBackgroundElements(alpha);
 
-        gradient.addColorStop(0, "rgb(176, 39, 255)");
-        gradient.addColorStop(0.55*alpha, BACKGROUND_COLOR);
-        ctx.fillStyle = gradient;
-        ctx.fillRect(-divWidth/2,-divHeight/2,divWidth,divHeight);
+        const yOffset = 0;
+        let text;
+        let textMetrics;
+        let textHeight;
+        let textWidth;
+
+        text = "Joined ";
+        textMetrics = ctx.measureText(text);
+        textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
+        textWidth = textMetrics.width;
 
         ctx.font = "4.5rem " + this.font;
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")"; 
-        ctx.fillText("Joined ", -divWidth/2 + 100, -100);
-        textWidth = ctx.measureText("Joined ").width;
-        ctx.fillRect(-divWidth/2 + 120 + textWidth, -divHeight/2 + divHeight/8 + yOffset, 4, divHeight/4);
-        ctx.restore();
+        ctx.fillText(text, 70, textHeight + 50);
+        ctx.fillRect(textWidth + 90, 50, 4, 125);
+
+        if (alpha >= 1 && this.musicCardPhase < 1 && !this.finalizeScene) { 
+            this.musicCardPhase = Math.min(this.musicCardPhase + timedelta*(1/1000), 1);
+        } else if (this.finalizeScene && this.musicCardPhase > 0) {
+            this.musicCardPhase = Math.max(this.musicCardPhase - timedelta*(1/1000), 0);
+        }
+        const u = this.easeInFunc(this.musicCardPhase);
+        const musicCardY = u * (screenHeight - 225) + (1-u) * (screenHeight + 500);
+        MusicCard(ctx, this.trackInfo, 50, musicCardY, this.musicCardPhase);
 
         // draw the QR code
         this.QRCode.draw();
@@ -111,31 +118,17 @@ export class Lobby_Module {
 
         ctx.font = "4.5rem " + this.font;
         ctx.fillText("Scan the code below", 150, -300 + yOffset);
-
-        let startpos = screenHeight/4;
-        let divlength = 2.2 * screenHeight/4;
-        ctx.fillRect(-2, -startpos + yOffset, 4, divlength);
-        
-        ctx.fillStyle = BACKGROUND_COLOR;
-        ctx.fillRect(-50,-25 + yOffset,100,150);
         
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")"; 
         ctx.font = "4.5rem " + this.font;
-        ctx.fillText("OR", -50, 75 + yOffset);
 
-        let u, musicCardY;
-        if (alpha >= 1 && this.musicCardPhase < 1 && !this.finalizeScene) { 
-            this.musicCardPhase = Math.min(this.musicCardPhase + timedelta*(1/1000), 1);
-            u = this.easeInFunc(this.musicCardPhase);
-            musicCardY = (-450 * u + 1000);
-        } else if (this.finalizeScene && this.musicCardPhase > 0) {
-            this.musicCardPhase = Math.max(this.musicCardPhase - timedelta*(1/1000), 0);
-            u = this.easeOutFunc(this.musicCardPhase);
-            musicCardY = (-450 * u + 1000);
-        } else {
-            musicCardY = 550;
-        }
-        MusicCard(ctx, this.trackInfo, -screenWidth/2 + 50, musicCardY, this.musicCardPhase);
+        text = "OR";
+        textMetrics = ctx.measureText(text);
+        textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
+        textWidth = textMetrics.width;
+        ctx.fillText(text, -textWidth/2, 75 + yOffset);
+        ctx.fillRect(-2, -(screenHeight/4) + yOffset, 4, screenHeight/4);
+        ctx.fillRect(-2, textHeight + yOffset + 20, 4, screenHeight/4);
 
         this.updateUserIcons(ctx, timedelta, alpha);
 
@@ -164,7 +157,7 @@ export class Lobby_Module {
     updateUserIcons(ctx,timedelta,opacity) {
         const screenWidth = ctx.canvas.width;
         const screenHeight = ctx.canvas.height;
-        const xOffset = 450;
+        const xOffset = 400;
         const divHeight = 200;
 
         ctx.save();
@@ -173,6 +166,37 @@ export class Lobby_Module {
 
         for (let userIcon of this.displayedUserObjectList) userIcon.update(ctx,timedelta,opacity,this.font);
         
+        ctx.restore();
+    }
+
+    drawBackgroundElements(alpha) {
+        const ctx = this.ctx;
+        ctx.save();
+
+        ctx.globalAlpha = alpha;
+
+        const dot1 = {x: ctx.canvas.width, y: ctx.canvas.height/2, r: ctx.canvas.height*0.8};
+
+        const gradient1 = ctx.createRadialGradient(dot1.x, dot1.y, 25, dot1.x, dot1.y, dot1.r);
+        gradient1.addColorStop(0, "rgba(255, 165, 0, 0.5)");
+        gradient1.addColorStop(1, BACKGROUND_COLOR);
+
+        ctx.beginPath();
+        ctx.arc(dot1.x, dot1.y,dot1.r,0,2*Math.PI);
+        ctx.fillStyle = gradient1;
+        ctx.fill();
+
+        const dot2 = {x: 150, y: -150, r: ctx.canvas.height*0.5};
+
+        const gradient2 = ctx.createRadialGradient(dot2.x, dot2.y, 25, dot2.x, dot2.y, dot2.r);
+        gradient2.addColorStop(0, "rgba(255, 0, 247, 0.5)");
+        gradient2.addColorStop(1, BACKGROUND_COLOR);
+
+        ctx.beginPath();
+        ctx.arc(dot2.x, dot2.y,dot2.r,0,2*Math.PI);
+        ctx.fillStyle = gradient2;
+        ctx.fill();
+
         ctx.restore();
     }
 
@@ -207,7 +231,7 @@ export class Lobby_Module {
                 if (this.opacity < 0) this.opacity = 0;
             }
     
-            this.drawScreen(ctx, this.opacity, timedelta);
+            this.drawScreen(this.opacity, timedelta);
     
             this.checkForNewUsers(timestamp);
         } else if (!USER_INTERACTION_SET) {

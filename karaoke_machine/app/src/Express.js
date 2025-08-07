@@ -58,11 +58,11 @@ function setupExpress() {
 		}
 	});
 
-	app.use('/KaraokeMachine/internal/processedTrack/accompaniment/:trackId', async (req, res) => {
+	app.use('/KaraokeMachine/internal/processedTrack/instrumental/:trackId', async (req, res) => {
 		const trackId = req.params.trackId;
 		const filename = trackId+'.mp3';
 		
-		const target = '/app/tracks/outgoing/accompaniment/' + filename;
+		const target = '/app/tracks/outgoing/instrumental/' + filename;
 		const ws = fs.createWriteStream(target);
 
 		req.pipe(ws);
@@ -93,7 +93,7 @@ function setupExpress() {
 		function cleanup() {
 			ws.close();
 			res.status(500).send(JSON.stringify('Error to downloading file'));
-			console.error(`Error downloading accompaniment file for trackId '${trackId}'`, err);
+			console.error(`Error downloading instrumental file for trackId '${trackId}'`, err);
 		}
 	});
 
@@ -151,7 +151,8 @@ function setupExpress() {
 
 	app.use('/assets/:file', (req, res) => {
 		const file = req.params.file;
-		res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
+		//res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
+		res.sendFile(`/app/public/shared/assets/${file}`);
 	});
 
 	app.use('/favicon.ico', (req, res) => {
@@ -163,7 +164,7 @@ function setupExpress() {
 async function handleTrackReady(trackId) {
 	console.log(`Finished recieving processed track files (trackId: ${trackId}) from audio processing server.`)
 
-	// Note that the markTrack*Ready script lyrics, accompaniment, and vocals are also in charge of updating the karaoke queue in the RDBMS.
+	// Note that the markTrack*Ready script lyrics, instrumental, and vocals are also in charge of updating the karaoke queue in the RDBMS.
 	// ... So no need to update queue status. Just broadcast the updated queue.
 	await signalSessions(trackId);
 	await cleanupTrackStaging(trackId);

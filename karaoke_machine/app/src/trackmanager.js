@@ -7,7 +7,7 @@ const config = require('./server_config.json');
 
 const localStagingDirectory = "/app/tracks/staging";
 const globalStagingDirectory = `${process.env.GLOBAL_ROOT_DIRECTORY}/tracks/staging`;
-const accompanimentDirectory = "/app/tracks/outgoing/accompaniment";
+const accompanimentDirectory = "/app/tracks/outgoing/instrumental";
 
 const docker = new Docker();
 const dockerImage = 'spotdl/spotify-downloader';

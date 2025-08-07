@@ -142,21 +142,6 @@ export class MusicTriviaType1_Scene {
     async setupScene(timestamp, timedelta) {
         const ctx = this.ctx;
 
-        // if (!this.trackInfo) {
-        //     const trackResp = await getTrackInfo(this.trackId);
-        //     this.trackInfo = {
-        //         id: this.trackId,
-        //         title: trackResp.name,
-        //         artist: trackResp.artists[0].name,
-        //         albumArt: new Image(),
-        //         duration: trackResp.duration_ms
-        //     };
-        //     this.trackInfo.albumArt.src = trackResp.album.images[0].url;
-        //     const startPos = Math.floor(this.trackInfo.duration*0.25);
-        //     if (!await AUDIO_MANAGER.isPlaying()) AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:6000})
-        // }
-
-        // if (AUDIO_MANAGER.ready) this.ready = true;
         this.ready = true;
 
         if (!USER_INTERACTION_SET) {

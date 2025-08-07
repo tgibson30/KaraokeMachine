@@ -2,9 +2,9 @@ const express = require("express")
 const app = express()
 const fs = require('fs');
 const Docker = require('dockerode');
-const { deleteFile } = require("./fileUtils");
+const { deleteFile, deleteFileIfExists, findFile } = require("./fileUtils");
 
-const config = require('./server_config.json');
+const config = require('./config.json');
 
 const DEV_MODE = process.env.DEV_MODE.toUpperCase().replaceAll('"','') === 'TRUE';
 if(DEV_MODE) {
@@ -19,11 +19,19 @@ if(DEV_MODE) {
 }
 
 const docker = new Docker();
-const dockerImage = 'researchdeezer/spleeter';
+const dockerImage = 'beveradb/audio-separator:gpu';
 const dockerConfig = {
         HostConfig: {
-          Binds: [`${process.env.GLOBAL_ROOT_DIRECTORY}:/app`],
-          Privileged: true
+            Binds: [`${process.env.GLOBAL_ROOT_DIRECTORY}:/app`],
+            Privileged: true,
+            DeviceRequests: [
+                {
+                  Count: -1,
+                  Driver: "nvidia",
+                  Capabilities: [["gpu"]],
+                },
+            ],
+            AutoRemove: true
         }
     };
 
@@ -53,29 +61,37 @@ app.post("/KMAudioSeparator/upload/:filename", async (req, res) => {
         res.status(200).send(JSON.stringify("File uploaded successfully"));
         console.log("File uploaded", filename);
 
-        processAudio(trackId)
-        .then (() => {
-            sendAudioFilesToServer(trackId)
-            .then(() => {
-                deleteFile(`/app/input/${trackId}.mp3`);
-                deleteFile(`/app/output/${trackId}`);
-            }).catch(err => {
-                console.error(`There was an error sending audio files for trackId '${trackId}'`, err);
-                try {
-                    signalProcessingErrorToServer(trackId);
-                } catch {}
-            });
-        }).catch(err => {
-            console.error(`There was an error processing audio files for trackId '${trackId}'`, err);
-            try {
-                signalProcessingErrorToServer(trackId);
-            } catch {}
-        })
+        // processAudio(trackId)
+        // .then (() => {
+        //     sendAudioFilesToServer(trackId)
+        //     .then(() => {
+        //         deleteFile(`/app/input/${trackId}.mp3`);
+        //         deleteFile(`/app/output/${trackId}`);
+        //     }).catch(err => {
+        //         console.error(`There was an error sending audio files for trackId '${trackId}'`, err);
+        //             signalProcessingErrorToServer(trackId);
+        //     });
+        // }).catch(err => {
+        //     console.error(`There was an error processing audio files for trackId '${trackId}'`, err);
+        //     signalProcessingErrorToServer(trackId);
+        // })
+
+        try {
+            await processAudio(trackId);
+            await sendAudioFilesToServer(trackId);
+        } catch (err) {
+            console.error(`There was an error handling trackId '${trackId}'`, err);
+            signalProcessingErrorToServer(trackId);
+        } finally {
+            deleteFile(`/app/input/${trackId}.mp3`);
+            deleteFileIfExists('/app/output',`${trackId}_instrumental.mp3`);
+            deleteFileIfExists('/app/output',`${trackId}_vocals.mp3`);
+        }
     });
 
     req.on('error', () => {
         dest.close();
-        res.status(500).send(JSON.stringify("Error to uploading file"));
+        res.status(500).send(JSON.stringify("Error uploading file"));
         console.log("Error uploading file", filename);
     });
 })
@@ -91,26 +107,27 @@ async function processAudio(trackId) {
                 console.log(`Image pulled!`);
             }
 
-            const cmd = ['separate',
-                '-p', '/app/src/spleeter_base_config.json',
-                '-i', `/app/input/${trackId}.mp3`,
-                '-o', `/app/output`,
-                '-c', 'mp3'
+            const cmd = ['audio-separator',
+                `/app/input/${trackId}.mp3`,
+                '--output_dir', '/app/output',
+                '--custom_output_names', `{"Instrumental": "${trackId}_instrumental", "Vocals": "${trackId}_vocals"}`,
+                '--output_format', 'MP3'
             ];
             
             console.log('Running docker command:',cmd);
-            docker.run(dockerImage, cmd, process.stdout, dockerConfig,
-                (err, data, container) => {
-                    if (err) {
-                        console.error(err);
-                        reject(err);
-                    }
-                    container.remove();
-                    resolve();
-                })
+            const output  = await docker.run(dockerImage, cmd, process.stdout, dockerConfig);
+
+            const outputFilesExist = (await findFile('/app/output',`${trackId}_instrumental.mp3`) && await findFile('/app/output',`${trackId}_vocals.mp3`));
+            
+            if (!outputFilesExist) {
+                reject(new Error('Error: Output files not found.'));
+            } else if (output[0].StatusCode !== 0) {
+                reject(new Error(`Error: Unsuccessful status code received from audio separator: ${output[0].StatusCode}`));
+            } else {
+                resolve();
+            }
 
         } catch (err) {
-            console.error('Error:', err);
             reject(err);
         }
     })
@@ -118,23 +135,31 @@ async function processAudio(trackId) {
 
 async function sendAudioFilesToServer(trackId) {
     return new Promise(async (resolve, reject) => {
-        const accFilePath = `/app/output/${trackId}/accompaniment.mp3`;
-        const accURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/accompaniment/${trackId}`;
+        const serverStatusOK = await checkKaraokeServerHealth();
+        if (!serverStatusOK) {
+            reject("Karaoke server status is unhealthy");
+            return;
+        }
+
+        const accFilePath = `/app/output/${trackId}_instrumental.mp3`;
+        const accURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/instrumental/${trackId}`;
         
         const acc_rs = fs.createReadStream(accFilePath);
         acc_rs.on('error', err => {
             reject(err);
         });
 
-        console.log("Sending accompaniment file to server:`", accURL);
+        console.log("Sending instrumental file to server:`", accURL);
         try {
-            await fetch(accURL, {method: "POST", body: acc_rs, duplex: "half"});
-            console.log("Accompaniment file for successfully sent to server");
+            const res = await fetch(accURL, {method: "POST", body: acc_rs, duplex: "half"});
+            console.log(res)
+            console.log("Instrumental file for successfully sent to server");
         } catch {
+            console.log("ERROR!!!");
             reject(err);
         }
 
-        const vocFilePath = `/app/output/${trackId}/vocals.mp3`;
+        const vocFilePath = `/app/output/${trackId}_vocals.mp3`;
         const vocURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/vocals/${trackId}`;
         
         const voc_rs = fs.createReadStream(vocFilePath);
@@ -142,10 +167,10 @@ async function sendAudioFilesToServer(trackId) {
             reject(err);
         });
         
-        console.log("Sending cocal file to server:`", accURL);
+        console.log("Sending vocals file to server:`", vocURL);
         try {
             await fetch(vocURL, {method: "POST", body: voc_rs, duplex: "half"});
-            console.log("Vocal file for trackId successfully sent to server");
+            console.log("Vocals file for trackId successfully sent to server");
         } catch (err) {
             reject(err);
         };
@@ -155,8 +180,22 @@ async function sendAudioFilesToServer(trackId) {
 }
 
 async function signalProcessingErrorToServer(trackId) {
-    const URL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/error/${trackId}`;
-    await fetch(URL, {method: "POST"})
+    try {
+        const URL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/error/${trackId}`;
+        await fetch(URL, {method: "POST"});
+    } catch (err) {}
+}
+
+async function checkKaraokeServerHealth() {
+    return new Promise(async (resolve) => {
+        try {
+            const res = await fetch(`https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/healthcheck`);
+            if (!res.ok) throw new Error(`HTTP error! Status: ${res.status}`);
+            else resolve(true);
+        } catch (err) {
+            resolve(false);
+        }
+    })
 }
 
 app.listen(config.listening_port, () => {

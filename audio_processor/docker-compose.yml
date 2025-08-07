@@ -15,4 +15,4 @@ services:
     develop:
       watch:
         - action: rebuild
-          path: ./app/src/server.js
+          path: ./app/src
