@@ -3,6 +3,7 @@ import { Button, Card } from "react-bootstrap";
 import { Icon } from "@iconify/react";
 
 export default function ErrorOverlay({header, body, close}) {
+    console.log("Hereee!")
 
     const cardStyle = {
         width: '90%',

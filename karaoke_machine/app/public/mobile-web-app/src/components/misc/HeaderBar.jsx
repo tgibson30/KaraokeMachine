@@ -11,7 +11,7 @@ export default function HeaderBar({header}) {
         width: '100%',
         left: '50%',
         transform: 'translate(-50%, 0)',
-        maxWidth: 400,
+        maxWidth: 450,
         zIndex: 9999,
         backgroundImage: 'linear-gradient(rgba(6,0,28,1) 80%, rgba(6,0,28,0))'
     }

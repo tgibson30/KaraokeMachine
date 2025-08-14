@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 
-const hostname = '34.55.181.33';   // IP address of the server hosting the processor service
+const hostname = '<<hostname>>';   // IP address or hostname of the server hosting the processor service
 const port = 8080;                  // listening port number of the server
 const test_audioFile = "6qspW4YKycviDFjHBOaqUY.mp3"; // name of the file to send to the processing server placed (must be an mp3)
 const audioFilePath = `/Users/travisgibson/Projects/AudioSeparatorTest/app/input`; // absolute path to the test audio file

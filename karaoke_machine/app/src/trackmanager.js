@@ -37,16 +37,16 @@ async function fetchKaraokeTrack(trackId) {
             console.log(`INFO: Requested karaoke track (trackId: ${trackId}) is already cached.`);
             resolve();
 
-        } else if (await cachedTrackExists(trackId)) { // if some how the track has already been cached but not karaoke-ized, just karaoke-ize it
-            console.log(`INFO: Requested karaoke track (trackId: ${trackId}) is cached but not processed. Starting audio processing...`);
+        // } else if (await cachedTrackExists(trackId)) { // if some how the track has already been cached but not karaoke-ized, just karaoke-ize it
+        //     console.log(`INFO: Requested karaoke track (trackId: ${trackId}) is cached but not processed. Starting audio processing...`);
 
-            try {
-                await karaokeizeTrack(trackId);
-                resolve();
-            }
-            catch (err) {
-                reject(err);
-            }
+        //     try {
+        //         await karaokeizeTrack(trackId);
+        //         resolve();
+        //     }
+        //     catch (err) {
+        //         reject(err);
+        //     }
 
         } else if (await findFile(accompanimentDirectory, `${trackId}.mp3`)) { // check the accompaniment directory in case we've already donwloaded and processed the track
             console.log(`INFO: Requested karaoke track (trackId: ${trackId}) is already downloaded and processed. Updating cache log.`);
@@ -60,18 +60,19 @@ async function fetchKaraokeTrack(trackId) {
             console.log(`INFO: Requested karaoke track (trackId: ${trackId}) is already downloaded but not processed. Updating cache log.`);
 
             await addTrack2TrackCache(trackId);
-            try {
-                await karaokeizeTrack(trackId);
-                resolve();
-            } catch (err) {
-                reject(err);
-            }
+            resolve();
+            // try {
+            //     await karaokeizeTrack(trackId);
+            //     resolve();
+            // } catch (err) {
+            //     reject(err);
+            // }
 
         } else { // we have absolutely nothing on this track so download it!
             try {
                 await addTrack2TrackCache(trackId);
                 await downloadTrack(trackId);
-                await karaokeizeTrack(trackId);
+                //await karaokeizeTrack(trackId);
                 resolve();
             } catch (err) {
                 reject(err);

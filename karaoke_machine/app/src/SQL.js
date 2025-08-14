@@ -106,8 +106,8 @@ async function markTrackLyricsReady(trackId) {
     await sql.execute(querystr);
 }
 
-async function markTrackFailed(trackId) {
-    const querystr = `CALL MarkTrackFailed('${trackId}');`;
+async function markTrackFailed(trackId, errorMessage) {
+    const querystr = `CALL MarkTrackFailed('${trackId}','${errorMessage}');`;
     await sql.execute(querystr);
 }
 
@@ -202,7 +202,7 @@ async function addTrack2KaraokeQueue(trackId, secret, sessionToken, clientId) {
 }
 
 async function getKaraokeQueue(sessionToken) {
-	querystr = `SELECT RequestKey As requestKey, ClientId AS clientId, TrackId AS trackId, Status AS status, Secret AS secret FROM KaraokeQueue WHERE SessionToken = '${sessionToken}';`;
+	querystr = `SELECT RequestKey As requestKey, ClientId AS clientId, TrackId AS trackId, Status AS status, ErrorMessage AS errorMessage, Secret AS secret FROM KaraokeQueue WHERE SessionToken = '${sessionToken}';`;
 	const [rows] = await sql.execute(querystr);
 
 	const karaokeQueue = rows.map(reqItem => {

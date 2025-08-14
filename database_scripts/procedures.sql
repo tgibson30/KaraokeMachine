@@ -414,17 +414,18 @@ BEGIN
 END;
 
 DROP PROCEDURE IF EXISTS MarkTrackFailed;
-CREATE PROCEDURE MarkTrackFailed(_trackId varchar(100))
+CREATE PROCEDURE MarkTrackFailed(_trackId varchar(100), _errorMessage varchar(1000))
 DETERMINISTIC
 BEGIN
    UPDATE KaraokeTrackRequests
-   SET Status = 'failed'
+   SET Status = 'failed',
+   ErrorMessage = _errorMessage
    WHERE RequestedTrackId = _trackId
    AND Status <> 'played';
 END;
 
-DROP FUNCTION IF EXISTS GetRequestKey;
-CREATE FUNCTION GetRequestKey(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20)) RETURNS int
+DROP FUNCTION IF EXISTS GetActiveRequestKey;
+CREATE FUNCTION GetActiveRequestKey(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20)) RETURNS int
 DETERMINISTIC
 BEGIN
    DECLARE _requestingClientKey int;
@@ -441,6 +442,7 @@ BEGIN
    AND SessionKey = _sessionKey
    AND RequestedTrackId = _trackId
    AND Status <> 'played'
+   AND Status <> 'failed'
    ORDER BY RequestKey
    LIMIT 1
    );
@@ -453,7 +455,7 @@ CREATE PROCEDURE MarkKaraokeTrackRequestPlaying(_trackId varchar(100), _sessionT
 DETERMINISTIC
 BEGIN
    DECLARE _requestKey int;
-   SET _requestKey = GetRequestKey(_trackId , _sessionToken, _clientId);
+   SET _requestKey = GetActiveRequestKey(_trackId , _sessionToken, _clientId);
 
    UPDATE KaraokeTrackRequests
    SET Status = 'playing'
@@ -465,7 +467,7 @@ CREATE PROCEDURE MarkKaraokeTrackRequestPlayed(_trackId varchar(100), _sessionTo
 DETERMINISTIC
 BEGIN
    DECLARE _requestKey int;
-   SET _requestKey = GetRequestKey(_trackId, _sessionToken, _clientId);
+   SET _requestKey = GetActiveRequestKey(_trackId, _sessionToken, _clientId);
 
    UPDATE KaraokeTrackRequests
    SET Status = 'played'

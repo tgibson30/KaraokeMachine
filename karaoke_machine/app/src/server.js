@@ -24,13 +24,13 @@ if(DEV_MODE) {
 
 const { setupExpress } = require("./Express");
 const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
-const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, SessionMasterExists, saveUserData, getUserData, submitTriviaResponse, getOneTriviaResponse, getAllTriviaQuestionResponses, lockTriviaQuestion, getAllTriviaScores } = require("./SQL");
+const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, SessionMasterExists, saveUserData, getUserData, submitTriviaResponse, getOneTriviaResponse, getAllTriviaQuestionResponses, lockTriviaQuestion, getAllTriviaScores, cachedTrackExists } = require("./SQL");
 const { refreshAuthorizationToken, fetchAllTracksFromPlaylist } = require("./Spotify");
 const StageManager = require("./stagemanager");
 
 const { fetchLyrics } = require('./lyricsmanager.js');
 const { broadcastToAllClients } = require('./socketUtils.js');
-const { fetchKaraokeTrack } = require('./trackmanager.js');
+const { fetchKaraokeTrack, karaokeizeTrack } = require('./trackmanager.js');
 const { getStageManager } = require('./utils/getStageManager.js');
 
 global.io = io;
@@ -285,29 +285,45 @@ async function initializeKaraokeQueueProcessingIntervals() {
 			.then( async () => {
 				fetchLyrics(trackRequest.trackId, trackRequest.sessionToken)
 				.then( async () => {
-					// if everything around the track has already been cached notify sessions otherwise we'll update the sessions later via Express when we hear back from the audio processing server
+					// if everything around the track has already been cached notify sessions
+					// otherwise we'll send the track and update the sessions later via Express when we hear back from the audio processing server
 					if (await cachedKaraokeTrackExists(trackRequest.trackId)) {
 						await advanceKaraokeTrackRequestStatus(trackRequest.trackId);
 						await signalSessions(trackRequest.trackId);
+					
+					} else if (await cachedTrackExists(trackRequest.trackId)) {
+						try {
+							await karaokeizeTrack(trackRequest.trackId);
+						} catch (err) {
+							const errMsg = `There was an error processing requested track (trackId: ${trackRequest.trackId}). ` + err;
+							console.error(errMsg);
+							await handleFailedStatus(trackRequest.trackId, errMsg);
+						}
+					} else {
+						const errMsg = `There was an error processing requested track (trackId: ${trackRequest.trackId}). Track is not cached.`;
+						console.error(errMsg);
+						await handleFailedStatus(trackRequest.trackId, errMsg);
 					}
 				})
 				.catch( async (err) => {
-					console.error(`Unable to fetch karaoke lyrics for track (trackId: ${trackRequest.trackId}) `, err);
-					await handleFailedStatus(trackRequest.trackId);
+					const errMsg = `Unable to fetch karaoke lyrics for track (trackId: ${trackRequest.trackId}). ` + err;
+					console.error(errMsg);
+					await handleFailedStatus(trackRequest.trackId, errMsg);
 				})
 			})
 			.catch( async (err) => {
-				console.log(`Unable to fetch karaoke track (trackId: ${trackRequest.trackId}) `, err);
-				await handleFailedStatus(trackRequest.trackId);
+				const errMsg = `Unable to download track (trackId: ${trackRequest.trackId}). ` + err;
+				console.log(errMsg);
+				await handleFailedStatus(trackRequest.trackId, errMsg);
 			});
 		
-			async function handleFailedStatus(trackId) {
-				await markTrackFailed(trackId);
-				signalSessions(trackId);
+			async function handleFailedStatus(trackId, errorMessage) {
+				await markTrackFailed(trackId, errorMessage);
+				signalSessions(trackId, errorMessage);
 			}
 
 			async function signalSessions(trackId) {
-				console.log(`Signaling ready track status for trackId '${trackId}'`);
+				console.log(`Signaling updated track status for trackId '${trackId}'`);
 				const sessions = await getRequestingSessions(trackId);
 			
 				for (sessionToken of sessions) {

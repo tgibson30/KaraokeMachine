@@ -139,13 +139,18 @@ function setupExpress() {
 	app.use('/KaraokeMachine/internal/processedTrack/error/:trackId', async (req, res) => {
 		const trackId = req.params.trackId;
 		await handleTrackFailed(trackId);
+		res.sendStatus(200);
 	});
 
-	app.use('/karaokemachine/old', (req, res) => {
+	app.use('/KaraokeMachine/internal/healthcheck', async (req, res) => {
+		res.sendStatus(200);
+	});
+
+	app.use('/KaraokeMachine/old', (req, res) => {
 		res.sendFile('/app/public/user/index_old.html');
 	});
 
-	app.use('/karaokemachine', (req, res) => {
+	app.use('/KaraokeMachine', (req, res) => {
 		res.sendFile('/app/public/mobile-web-app/dist/index.html');
 	});
 

@@ -5,7 +5,7 @@
     "sql_host": "mysql_db",
     "sql_port": 3306,
     "sql_database": "karaoke_db",
-    "km_audio_processor_host": "34.151.214.90",
+    "km_audio_processor_host": "34.95.253.225",
     "km_audio_processor_port": 8080,
     "font": "Arial",
     "openAI_model": "gpt-4",

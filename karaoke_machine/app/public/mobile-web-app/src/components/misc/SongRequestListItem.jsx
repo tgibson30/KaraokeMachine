@@ -19,7 +19,7 @@ export default function SongRequestListItem(params) {
         marginBottom: 10,
         padding: 0,
         width: '94%',
-        opacity: params.status==='played'?0.4:1
+        opacity: (params.status==='played' || params.status==='failed')?0.4:1
     }
 
     const defaultImageStyle = {
@@ -49,6 +49,12 @@ export default function SongRequestListItem(params) {
     const defaultBodyStyle = {
         display: 'flex',
         flexDirection: 'row',
+        padding: 8
+    }
+
+    const spacerStyle = {
+        opacity:0,
+        height: 100,
         padding: 8
     }
 
@@ -100,6 +106,8 @@ export default function SongRequestListItem(params) {
     }
 
     useEffect(() => {
+        if (params?.spacer) return;
+
         getTrackInfo(params.trackId, params.webAuthToken)
         .then((res) => {
             setTrackMetadata({
@@ -107,6 +115,7 @@ export default function SongRequestListItem(params) {
                 artists: getArtistsFromMetadata(res),
                 albumArtSrc: getAlbumArtURLFromMetadata(res)
             });
+            params.loadedCallback();
         })
 
         server.requestUserData(params.clientId)
@@ -120,7 +129,8 @@ export default function SongRequestListItem(params) {
     },[]);
 
     return <>
-         <Card bg='dark' style={parentStyle}>
+        {params?.spacer?<Card id={params?.id} bg='dark' style={spacerStyle}></Card>
+        :<Card id={params?.id} bg='dark' style={parentStyle}>
             {trackMetadata?<>
                 {(params.secret && ['playing', 'played'].indexOf(params.status) === -1)?
                 <Card.Body style={{...bodyStyle, paddingTop: 5, paddingBottom: 5}}>
@@ -129,7 +139,7 @@ export default function SongRequestListItem(params) {
                         <Card.Text style={titleStyle}>???</Card.Text>
                         <Card.Text style={artistStyle}>{`Surprise song from ${userData.name}`}</Card.Text>
                     </Container>
-                    {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28}/>:<></>}
+                    {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28} onClick={params.status==='failed'?() => params.errorPushCallback(params?.errorMessage):undefined}/>:<></>}
                     <UserIcon style={{marginLeft: 8}} userData={userData} size={64}/>
                 </Card.Body>
                 :<Card.Body style={bodyStyle}>
@@ -138,7 +148,7 @@ export default function SongRequestListItem(params) {
                         <Card.Text style={titleStyle}>{trackMetadata.title}</Card.Text>
                         <Card.Text style={artistStyle}>{trackMetadata.artists}</Card.Text>
                     </Container>
-                    {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28}/>:<></>}
+                    {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28} onClick={params.status==='failed'?() => params.errorPushCallback(params?.errorMessage):undefined}/>:<></>}
                     <UserIcon style={{marginLeft: 8}} userData={userData} size={64}/>
                 </Card.Body>}
             </>
@@ -150,6 +160,6 @@ export default function SongRequestListItem(params) {
                 </Placeholder>
             </Card.Body>
         }
-         </Card>
+        </Card>}
     </>
 }
