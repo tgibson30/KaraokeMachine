@@ -6,7 +6,7 @@ async function findFile(directory, fileName) {
 
         fs.readdir(directory, (err, files) => {
             if (err) {
-                console.error('findFile: Error reading directory:', err);
+                console.error('lyricsmanager: findFile: Error reading directory:', err);
                 return;
             }
 
@@ -42,4 +42,25 @@ async function deleteFile(filePath) {
   });
 }
 
-module.exports = { findFile, moveFile, deleteFile }
+async function deleteFileIfExists(directory, fileName) {
+  const fileExists = await findFile(directory, fileName);
+  if (!fileExists) {
+    console.log(`File '${fileName}' not found in directory '${directory}'. Nothing to do.`);
+    return;
+  }
+
+  const filePath = directory + '/' + fileName;
+  console.log(`Deleting file ${filePath}`);
+
+  const cmd = `rm -r ${filePath}`;
+  exec(cmd,
+    async (error) => {
+      if (error) {
+        console.error(`Unable to delete file ${filePath}: ${error.message}`);
+      } else {
+        console.log(`File ${filePath} deleted`);
+      }
+  });
+}
+
+module.exports = { findFile, moveFile, deleteFile, deleteFileIfExists }

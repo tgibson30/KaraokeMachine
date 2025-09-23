@@ -104,6 +104,14 @@ export class Server {
         });
     }
 
+    getKaraokeSessionStats() {
+        return new Promise(async (resolve) => {
+            this.socket.emit("GetKaraokeSessionStats", this.sessionToken, (res) => {
+                resolve(res);
+            });
+        });
+    }
+
     setConnectionStatus(status, sessionToken, clientId) {
         this.connected = status;
 

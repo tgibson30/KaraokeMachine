@@ -30,6 +30,7 @@ export default function KaraokeNavbar(props) {
             <NavLink to="/add-song" style={({isActive}) => navLinkActiveStyling(isActive)}><Icon icon="iconamoon:sign-plus-fill" width="24" height="24" /><p style={{margin: 0}}>Add Song</p></NavLink>
             <NavLink to="/live-event" style={({isActive}) => navLinkActiveStyling(isActive)}><Icon icon="material-symbols:bolt-outline-rounded" width="24" height="24" /><p style={{margin: 0}}>Live</p></NavLink>
             <NavLink to="/master-controls" style={({isActive}) => navLinkActiveStyling(isActive)}><Icon icon="oui:controls-horizontal" width="24" height="24" /><p style={{margin: 0}}>Controls</p></NavLink>
+            <NavLink to="/info" style={({isActive}) => navLinkActiveStyling(isActive)}><Icon icon="mdi:information-variant-circle-outline" width="24" height="24" /><p style={{margin: 0}}>Info</p></NavLink>
         </Nav>
     </Navbar>
 }

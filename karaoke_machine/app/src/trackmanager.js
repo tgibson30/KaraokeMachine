@@ -94,13 +94,18 @@ async function downloadTrack(trackId) {
             
             console.log('Running docker command:',cmd);
             docker.run(dockerImage, cmd, process.stdout, dockerConfig,
-                (err, data, container) => {
+                async (err, data, container) => {
                     if (err) {
                         reject(err);
                     } else {
-                        const trackFilePath = `${localStagingDirectory}/${trackId}.mp3`
-                        console.log(`Track successfully downloaded! ${trackFilePath}`);
-                        resolve();
+                        const fileExists = await findFile(localStagingDirectory, trackId+'.mp3');
+                        if (fileExists) {
+                            const trackFilePath = `${localStagingDirectory}/${trackId}.mp3`
+                            console.log(`Track successfully downloaded! ${trackFilePath}`);
+                            resolve();
+                        } else {
+                            reject('There was an error downloading track. File was not found in expected directory.');
+                        }
                     }
                     container.remove();
                 })

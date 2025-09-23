@@ -1,8 +1,6 @@
 export class LoadingScreen {
     constructor (ctx) {
         this.ctx = ctx;
-        this.screenWidth = this.ctx.canvas.width;
-        this.screenHeight = this.ctx.canvas.height;
 
         this.numCircles = 8;
         this.circleSize = 7;
@@ -23,7 +21,7 @@ export class LoadingScreen {
     update(timedelta) {
         const ctx = this.ctx;
         ctx.save();
-        ctx.clearRect(0,0,this.screenWidth,this.screenHeight);
+        ctx.clearRect(0,0,this.ctx.canvas.width,this.ctx.canvas.height);
         ctx.fillStyle = this.color;
 
 
@@ -54,7 +52,7 @@ export class LoadingScreen {
         const rotSpeed = ((1-this.phase) * this.minSpeed) + (this.phase * this.maxSpeed);
         this.rotation = (this.rotation + (rotSpeed * timedelta))%(2*Math.PI);
 
-        ctx.translate(this.screenWidth - (2*this.maxRadius) - 20, this.screenHeight - (2*this.maxRadius) - 20);
+        ctx.translate(this.ctx.canvas.width - (2*this.maxRadius) - 20, this.ctx.canvas.height - (2*this.maxRadius) - 20);
         ctx.rotate(this.rotation);
     
         for (let i = 0; i < this.numCircles; i++) {

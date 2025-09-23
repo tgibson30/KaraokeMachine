@@ -42,23 +42,27 @@ export default function SongSearchResultsListItem({trackMetadata, selectSong}) {
     }
     
     const titleStyle = {
+        width: '110%',
         fontSize: 18,
         color:'white',
         padding: 0,
         margin: 0,
         justifySelf: 'start',
+        textAlign: 'left',
         overflow: 'hidden',
         whiteSpace: 'nowrap',
         textOverflow: 'ellipsis'
     }
     
     const artistStyle = {
+        width: '110%',
         fontSize: 14,
         fontWeight: 100,
         color:'white',
         padding: 0,
         marginTop: -3,
         justifySelf: 'start',
+        textAlign: 'left',
         overflow: 'hidden',
         whiteSpace: 'nowrap',
         textOverflow: 'ellipsis'

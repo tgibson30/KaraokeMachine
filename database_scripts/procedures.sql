@@ -671,3 +671,18 @@ BEGIN
 
    RETURN _responseCode;
 END;
+
+DROP PROCEDURE IF EXISTS GetKaraokeSessionStats;
+CREATE PROCEDURE GetKaraokeSessionStats( _sessionToken varchar(4))
+DETERMINISTIC
+BEGIN
+   DECLARE _sessionKey int;
+   SELECT SessionKey INTO _sessionKey FROM Sessions WHERE SessionToken = _sessionToken;
+
+   SELECT 'Total Songs Requested' AS metric, count(1) AS value FROM KaraokeQueue WHERE SessionToken = _sessionToken
+   UNION
+   SELECT 'Total Songs Played' AS metric, count(1) AS value FROM KaraokeQueue WHERE SessionToken = _sessionToken and Status = 'played'
+   UNION
+   SELECT 'Total Songs Failed' AS metric, count(1) AS value FROM KaraokeQueue WHERE SessionToken = _sessionToken and Status = 'failed';
+
+END;

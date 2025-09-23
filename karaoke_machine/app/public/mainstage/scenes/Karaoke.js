@@ -1,5 +1,6 @@
 import { DEBUG_MODE, FONT, LYRICS_FONT_SIZE } from "../../shared/settings.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
+import { LyricsTimingChange } from "../overlays/LyricsTimingChange.js";
 import { getLyrics } from "../utilites/getLyrics.js";
 import { getArtistsFromMetadata, getTrackInfo } from "../utilites/SpotifyPlayer.js";
 
@@ -33,7 +34,9 @@ export class Karaoke_Scene {
         this.artistsFontSize = 4;
 
         this.lyrics;
-        this.lyricsTimingOffset = 500;
+        //this.lyricsTimingOffset = 500;
+        LYRICS_OFFSET = 0;
+        this.prevLyricsTimingOffset = 0;
         this.lyricFontSize = LYRICS_FONT_SIZE;
         this.screenBufferSize = 20;
         this.activeLyricLine = -4;
@@ -54,6 +57,8 @@ export class Karaoke_Scene {
 
         this.maxTimeBetweenClientUpdates = 1000;
         this.clientUpdateCounter = this.maxTimeBetweenClientUpdates;
+
+        this.lyricsTimingChangeOverlay = undefined;
     }
 
     async update(timestamp, timedelta) {
@@ -154,6 +159,8 @@ export class Karaoke_Scene {
         if (this.openingScreenPhase < 1) this.drawOpeningText(this.opacity, timedelta)
         this.drawLyrics(timedelta, alpha);
 
+        this.detectLyricsTimingOffsetChange(timedelta);
+
         ctx.restore();
     }
 
@@ -228,7 +235,7 @@ export class Karaoke_Scene {
 
     async setActiveLyric(timedelta) {
         if (!this.playbackStarted) return;
-        const trackTime = await AUDIO_MANAGER.getPlaybackTimeMillis() + this.lyricsTimingOffset;
+        const trackTime = await AUDIO_MANAGER.getPlaybackTimeMillis() + LYRICS_OFFSET;
 
         let lyricsActive = false;
         let activeLineGroup = 0;
@@ -362,6 +369,18 @@ export class Karaoke_Scene {
             AUDIO_MANAGER.pause();
         } catch (err) {
             console.error(err);
+        }
+    }
+
+    detectLyricsTimingOffsetChange(timedelta) {
+        if (this.prevLyricsTimingOffset !== LYRICS_OFFSET && this.lyricsTimingChangeOverlay === undefined) {
+            this.lyricsTimingChangeOverlay = new LyricsTimingChange(this.ctx, {x: (this.ctx.canvas.width/2)-275, y: (this.ctx.canvas.height/2)-275}, LYRICS_OFFSET);
+            this.prevLyricsTimingOffset = LYRICS_OFFSET;
+        
+        } else if (this.lyricsTimingChangeOverlay !== undefined) {
+            this.lyricsTimingChangeOverlay.update(timedelta);
+            // if the animation is done clear the object
+            if (this.lyricsTimingChangeOverlay.animationComplete) this.lyricsTimingChangeOverlay = undefined;
         }
     }
 }

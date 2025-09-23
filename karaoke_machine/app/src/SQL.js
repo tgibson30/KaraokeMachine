@@ -348,6 +348,13 @@ async function getAllTriviaScores(sessionToken) {
 	return scores;
 }
 
+async function getKaraokeSessionStats(sessionToken) {
+	querystr = `CALL GetKaraokeSessionStats('${sessionToken}');`;
+	const [results] = await sql.execute(querystr);
+
+	return results[0];
+}
+
 module.exports = {
 	addTrack2TrackCache,
 	addTrack2KaraokeQueue,
@@ -399,5 +406,6 @@ module.exports = {
 	getOneTriviaResponse,
 	getAllTriviaQuestionResponses,
 	lockTriviaQuestion,
-	getAllTriviaScores
+	getAllTriviaScores,
+	getKaraokeSessionStats
 };

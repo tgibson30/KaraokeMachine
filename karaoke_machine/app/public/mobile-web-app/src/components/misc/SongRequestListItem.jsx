@@ -62,7 +62,8 @@ export default function SongRequestListItem(params) {
         display: 'grid',
         alignSelf: 'center',
         margin: 0,
-        paddingLeft: 8
+        paddingLeft: 8,
+        width: '100%'
     }
     
     const bodyStyle = {
@@ -81,18 +82,21 @@ export default function SongRequestListItem(params) {
     }
     
     const titleStyle = {
+        width: '120%',
         fontSize: 18,
         color:'white',
         paddingLeft: 5,
         paddingRight: 5,
         margin: 0,
         justifySelf: 'start',
+        textAlign: 'left',
         overflow: 'hidden',
         whiteSpace: 'nowrap',
         textOverflow: 'ellipsis'
     }
     
     const artistStyle = {
+        width: '120%',
         fontSize: 14,
         fontWeight: 100,
         color:'white',
@@ -100,6 +104,7 @@ export default function SongRequestListItem(params) {
         paddingRight: 5,
         marginTop: -3,
         justifySelf: 'start',
+        textAlign: 'left',
         overflow: 'hidden',
         whiteSpace: 'nowrap',
         textOverflow: 'ellipsis'

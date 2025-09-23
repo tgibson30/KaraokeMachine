@@ -27,11 +27,11 @@ function setupExpress() {
 	});
 
 	app.use('/KaraokeMachine/qrcode/sessionToken/:sessionToken', (req, res) => {
-		res.render('/app/public/user/index.pug', { sessionToken: req.params.sessionToken });
+		res.render('/app/public/mobile-web-app/public/index.pug', { sessionToken: req.params.sessionToken });
 	});
 
 	app.use('/karaokemachine/callback', (req, res) => {
-		res.sendFile('/app/public/mobile-web-app/dist/index.html');
+		res.sendFile('/app/public/mobile-web-app/public/index.html');
 	});
 
 	app.use('/KaraokeMachine/tracks', async (req, res) => {
@@ -151,17 +151,32 @@ function setupExpress() {
 	});
 
 	app.use('/KaraokeMachine', (req, res) => {
-		res.sendFile('/app/public/mobile-web-app/dist/index.html');
+		res.sendFile('/app/public/mobile-web-app/public/index.html');
 	});
+
+	app.use('/mobile-web-app/dist/assets/:file', (req, res) => {
+		const file = req.params.file;
+		res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
+	});
+
+	app.use('/mobile-web-app/dist/assets/:file', (req, res) => {
+		const file = req.params.file;
+		res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
+	});
+
 
 	app.use('/assets/:file', (req, res) => {
 		const file = req.params.file;
-		//res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
 		res.sendFile(`/app/public/shared/assets/${file}`);
 	});
 
 	app.use('/favicon.ico', (req, res) => {
 		res.sendFile('/app/public/shared/favicon.ico');
+	});
+
+	app.use('/*', (req, res) => {
+		const file = req.params.file;
+		res.sendFile('/app/public/mobile-web-app/public/index.html');
 	});
 
 }

@@ -5,6 +5,7 @@ import KaraokeQueue from "../pages/KaraokeQueue";
 import AddSong from "../pages/AddSong";
 import LiveEvent from "../pages/LiveEvent";
 import SessionMasterControls from "../pages/SessionMasterControls";
+import Info from "../pages/Info";
 
 export default function KaraokeRouter() {
     return <BrowserRouter>
@@ -14,6 +15,7 @@ export default function KaraokeRouter() {
                 <Route path="add-song" element={<AddSong />} />
                 <Route path="live-event" element={<LiveEvent/>} />
                 <Route path="master-controls" element={<SessionMasterControls/>} />
+                <Route path="info" element={<Info/>} />
                 <Route path="*" element={<KaraokeQueue />} />
             </Route>
         </Routes>
