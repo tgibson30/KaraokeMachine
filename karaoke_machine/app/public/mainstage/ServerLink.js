@@ -1,5 +1,5 @@
 import { loadSessionVariables } from "../shared/sessionVariableUtils.js";
-import { DEBUG_MODE, BASE_PLAYLIST_ID } from "../shared/settings.js";
+import { DEBUG_MODE } from "../shared/settings.js";
 import { setupSocketEvents } from "./SocketIOEvents.js";
 import { getSceneObj } from "./getSceneObj.js";
 
@@ -28,8 +28,7 @@ export class ServerLink {
         let req = {
             clientId: clientId,
             sessionToken: sessionToken,
-            clientType: this.clientType,
-            basePlaylistId: BASE_PLAYLIST_ID
+            clientType: this.clientType
         };
         this.socket.emit( 'InitializeRequest', req );
         if (DEBUG_MODE) console.log("Initialize request sent:", req);

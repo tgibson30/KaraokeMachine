@@ -31,7 +31,8 @@ function setupExpress() {
 	});
 
 	app.use('/karaokemachine/callback', (req, res) => {
-		res.sendFile('/app/public/mobile-web-app/public/index.html');
+		//res.sendFile('/app/public/mobile-web-app/public/index.html');
+		res.sendFile(`/app/public/mobile-web-app/dist/index.html`);
 	});
 
 	app.use('/KaraokeMachine/tracks', async (req, res) => {
@@ -151,23 +152,22 @@ function setupExpress() {
 	});
 
 	app.use('/KaraokeMachine', (req, res) => {
-		res.sendFile('/app/public/mobile-web-app/public/index.html');
+		//res.sendFile('/app/public/mobile-web-app/public/index.html');
+		res.sendFile(`/app/public/mobile-web-app/dist/index.html`);
 	});
 
 	app.use('/mobile-web-app/dist/assets/:file', (req, res) => {
 		const file = req.params.file;
 		res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
 	});
-
-	app.use('/mobile-web-app/dist/assets/:file', (req, res) => {
-		const file = req.params.file;
-		res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
-	});
-
 
 	app.use('/assets/:file', (req, res) => {
 		const file = req.params.file;
-		res.sendFile(`/app/public/shared/assets/${file}`);
+		const regex = /index.*(js|css)/;
+		const isIndexFile  = file.match(regex);
+
+		if (isIndexFile) res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
+		else res.sendFile(`/app/public/shared/assets/${file}`);
 	});
 
 	app.use('/favicon.ico', (req, res) => {
@@ -176,7 +176,8 @@ function setupExpress() {
 
 	app.use('/*', (req, res) => {
 		const file = req.params.file;
-		res.sendFile('/app/public/mobile-web-app/public/index.html');
+		//res.sendFile('/app/public/mobile-web-app/public/index.html');
+		res.sendFile(`/app/public/mobile-web-app/dist/index.html`);
 	});
 
 }

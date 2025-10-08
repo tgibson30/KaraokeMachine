@@ -24,7 +24,7 @@ if(DEV_MODE) {
 
 const { setupExpress } = require("./Express");
 const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
-const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, SessionMasterExists, saveUserData, getUserData, submitTriviaResponse, getOneTriviaResponse, getAllTriviaQuestionResponses, lockTriviaQuestion, getAllTriviaScores, cachedTrackExists, getKaraokeSessionStats } = require("./SQL");
+const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, sessionMasterExists, saveUserData, getUserData, submitTriviaResponse, getOneTriviaResponse, getAllTriviaQuestionResponses, lockTriviaQuestion, getAllTriviaScores, cachedTrackExists, getKaraokeSessionStats, deleteUserData } = require("./SQL");
 const { refreshAuthorizationToken, fetchAllTracksFromPlaylist } = require("./Spotify");
 const StageManager = require("./stagemanager");
 
@@ -36,7 +36,7 @@ const { getStageManager } = require('./utils/getStageManager.js');
 global.io = io;
 setupExpress();
 setupStageManagers();
-initializAactiveTokenRefreshIntervals();
+initializeActiveTokenRefreshIntervals();
 initializeKaraokeQueueProcessingIntervals();
 
 //TODO: periodically check the health of the audio server, signal error to active sessions if status is
@@ -61,7 +61,7 @@ io.on("connection", (socket) => {
 		const res = await handleInitializeConnectionRequest(req, socket.id);
 
 		//console.log("Initialize Response:", res);
-		socket.emit( "InitializeResponse", res);
+		socket.emit("InitializeResponse", res);
 
 		if (res.clientId && res.sessionToken) {
 			await saveSocketConnectionId(res.clientId, socket.id);
@@ -81,20 +81,27 @@ io.on("connection", (socket) => {
 		await saveUserData(req.clientId, {...req.payload});
 	});
 
+	socket.on("RemoveUser", async (req) => {
+		console.log("User remove request received. Client Id:", req.clientId);
+		await deleteUserData(req.clientId);
+	});
+
 	socket.on("NewSceneRequest", async (req) => {
-		//console.log("New Scene Request: ", req);
+		const isValidSessionToken = await checkSessionToken(req.sessionToken);
+		if (!isValidSessionToken) return;
+		
 		const stageManager = getStageManager(req.sessionToken);
 		let res = await stageManager.getNextScene();
-		//console.log("New Scene Response:", res);
 		socket.emit("SceneResponse", res);
 		broadcastToAllClients(req.sessionToken, "NewScene", res);
 	});
 
 	socket.on("CurrentSceneRequest", async (req) => {
-		//console.log("Current Scene Request: ", req);
+		const isValidSessionToken = await checkSessionToken(req.sessionToken);
+		if (!isValidSessionToken) return;
+
 		const stageManager = getStageManager(req.sessionToken);
 		let res = await stageManager.getCurrentScene();
-		//console.log("Current Scene Response:", res);
 		socket.emit("SceneResponse", res);
 	});
 
@@ -105,22 +112,46 @@ io.on("connection", (socket) => {
 		io.to(stageSocketId).emit("StartSession");
 	});
 
-	socket.on("RestartSession", (req) => {
+	socket.on("RestartSession", async (req) => {
+		const isValidSessionToken = await checkSessionToken(req.sessionToken);
+		if (!isValidSessionToken) return;
+
 		console.log("Restart request received!", req);
 		const stageManager = getStageManager(req.sessionToken);
 		stageManager.overrideScene("startup");
 	})
 
-	socket.on("WebAuthTokens", async (req) => {
-		console.log("Spotify web token received!", req);
-		const tokens = req.payload;
-		await setSpotifyWebToken(req.sessionToken, tokens.access_token);
-		await setSpotifyRefreshToken(req.sessionToken, tokens.refresh_token);
-		setSessionMaster(req.sessionToken, req.clientId); // if we are getting a token from this client, they are the sessionMaster
+	// socket.on("GetKaraokeSessionStats", async (sessionToken, callback) => {
+	// 	const sessionStats = await getKaraokeSessionStats(sessionToken);
+	// 	callback(sessionStats);
+	// });
+
+	socket.on("SessionConfigInfo", async (req, callback) => {
+		const sessionConfigInfo = req?.payload;
+		if (req?.sessionToken === undefined || req?.clientId === undefined || sessionConfigInfo?.tokens === undefined || sessionConfigInfo?.playlistId === undefined) {
+			console.log(`Error: Bad request - Recieved from client ${req.clientId}`);
+			callback({status: 400, message: "Bad request"});
+			return;
+		}
 		
+		if (await sessionMasterExists(req.sessionToken)) {
+			console.log(`Error: Session config info already set for session ${req.sessionToken} - Recieved from client ${req.clientId}`);
+			callback({status: 400, message: "Error: Session config info already exists for this session"});
+			return;
+		}
+
+		console.log(`Session config info received for session ${req.sessionToken}`);
+		await setSpotifyWebToken(req.sessionToken, sessionConfigInfo.tokens.access_token);
+		await setSpotifyRefreshToken(req.sessionToken, sessionConfigInfo.tokens.refresh_token);
+		await setSessionMaster(req.sessionToken, req.clientId); // if we are getting a token from this client, they are the sessionMaster
+		
+		const refreshTimeInterval = Math.max(sessionConfigInfo.tokens.expires_in*1000*0.9, 300*1000*0.9);
 		const intervalId = setInterval(() => {
-			refreshAuthorizationToken(req.sessionToken);
-		}, tokens.expires_in*1000*0.9);
+			refreshAuthorizationToken(req.sessionToken)
+			.catch((errMsg) => {
+				handlefailedRefresh(req.sessionToken, errMsg);
+			});
+		}, refreshTimeInterval);
 
 		const refreshIntervalExists = global.activeTokenRefreshIntervals.some(interval => interval.sessionToken === req.sessionToken);
 		if (!refreshIntervalExists) {
@@ -133,6 +164,11 @@ io.on("connection", (socket) => {
 			global.activeTokenRefreshIntervals[index].intervalId = intervalId;
 		}
 		console.log("Token refresh interval set for session", req.sessionToken);
+
+		const stageManager = getStageManager(req.sessionToken);
+		stageManager.setBasePlaylist(sessionConfigInfo.playlistId);
+
+		callback({status: 200, message: "Session config info saved successfully. Session master acknowledged!"});
 
 		const stageSocketId = await getSocketConnectionId(await getStageClientId(req.sessionToken));
 		io.to(stageSocketId).emit("MasterJoined");
@@ -241,39 +277,54 @@ async function setupStageManagers() {
 function removeStageManager(sessionToken) {
 	const index = global.stageManagers.findIndex(stageManager => stageManager.sessionToken === sessionToken);
 	global.stageManagers.splice(index, 1);
+	console.log(`Stage manager for ${sessionToken} deinstantiated.`);
 }
 
-async function initializAactiveTokenRefreshIntervals() {
+function clearWebTokenRefreshInterval(sessionToken) {
+	const index = global.activeTokenRefreshIntervals.findIndex(interval => interval.sessionToken === sessionToken);
+	const intervalId = global.activeTokenRefreshIntervals[index].intervalId;
+	clearInterval(intervalId);
+	global.activeTokenRefreshIntervals.splice(index, 1);
+	console.log(`Web token refresh interval for ${sessionToken} cleared.`);
+}
+
+async function initializeActiveTokenRefreshIntervals() {
 	global.activeTokenRefreshIntervals = [];
 
 	const activeSessions = (await getActiveSessions()).map(session => session.sessionToken);
 	for (let sessionToken of activeSessions) {
 		try {
-			if(await SessionMasterExists(sessionToken)) {
+			if(await sessionMasterExists(sessionToken)) {
 				const expirationTimeInSeconds = await refreshAuthorizationToken(sessionToken);
+				const refreshTimeInterval = Math.max(expirationTimeInSeconds*1000*0.9, 300*1000*0.9);
 
 				const intervalId = setInterval(() => {
-					refreshAuthorizationToken(sessionToken);
-				}, expirationTimeInSeconds*1000*0.9);
+					refreshAuthorizationToken(sessionToken)
+					.catch((errMsg) => {
+						handlefailedRefresh(sessionToken, errMsg);
+					});
+				}, refreshTimeInterval);
 
 				global.activeTokenRefreshIntervals.push({sessionToken: sessionToken, intervalId: intervalId});
 			}
 
-		} catch (error) {
-			console.log(error);
-
-			console.log(`Signaling error to session ${sessionToken}`);
-			const stageManager = getStageManager(sessionToken);
-			const res = await stageManager.signalError();
-
-			const stageSocketId = await getSocketConnectionId(await getStageClientId(sessionToken));
-			io.to(stageSocketId).emit("SceneResponse", res);
-			updateSessionStatus("error", sessionToken);
-
-			removeStageManager(sessionToken);
-			console.log(`Stage manager for ${sessionToken} removed.`);
+		} catch (errMsg) {
+			handlefailedRefresh(sessionToken, errMsg);
 		}
 	}
+}
+
+async function handlefailedRefresh(sessionToken, errMsg) {
+	console.log(`Signaling server error to session ${sessionToken}. Error:`, errMsg);
+	const stageManager = getStageManager(sessionToken);
+	const res = await stageManager.signalError(errMsg);
+
+	const stageSocketId = await getSocketConnectionId(await getStageClientId(sessionToken));
+	io.to(stageSocketId).emit("SceneResponse", res);
+	updateSessionStatus("error", sessionToken);
+
+	removeStageManager(sessionToken);
+	clearWebTokenRefreshInterval(sessionToken);
 }
 
 async function initializeKaraokeQueueProcessingIntervals() {

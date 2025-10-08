@@ -548,6 +548,17 @@ BEGIN
    WHERE ClientKey = _clientKey;
 END;
 
+DROP PROCEDURE IF EXISTS DeleteUserData;
+CREATE PROCEDURE DeleteUserData(_clientId varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _clientKey int;
+   SELECT ClientKey INTO _clientKey FROM Clients WHERE ClientId = _clientId;
+
+   DELETE FROM Clients
+   WHERE ClientKey = _clientKey; 
+END;
+
 -- DROP FUNCTION IF EXISTS GetNextTriviaQuestionId;
 -- CREATE FUNCTION GetNextTriviaQuestionId(_sessionToken varchar(4)) RETURNS int
 -- DETERMINISTIC

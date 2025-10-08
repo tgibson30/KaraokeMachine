@@ -137,7 +137,7 @@ async function setSessionMaster(sessionToken, clientId) {
 	await sql.execute(querystr);
 }
 
-async function SessionMasterExists(sessionToken) {
+async function sessionMasterExists(sessionToken) {
 	const querystr = `SELECT SessionMasterExists('${sessionToken}') AS SessionMasterExists;`;
 	const [rows] = await sql.execute(querystr);
 	if (rows[0].SessionMasterExists === "true") return true;
@@ -279,6 +279,12 @@ async function getActiveSessions() {
 	return rows;
 }
 
+async function getActiveSessionCount() {
+	querystr = `SELECT count(1) AS activeSessionCount FROM Sessions WHERE Status = 'active';`;
+	const [rows] = await sql.execute(querystr);
+	return rows[0]["activeSessionCount"];
+}
+
 async function updateSessionStatus(sessionToken, status) {
 	querystr = `CALL UpdateSessionStatus('${sessionToken}','${status}');`;
 	await sql.execute(querystr);
@@ -295,6 +301,11 @@ async function getRequestingSessions(trackId) {
 async function saveUserData(clientId, userData) {
 	const dataSting = JSON.stringify(userData);
 	querystr = `CALL SaveUserData('${clientId}','${dataSting}');`;
+	await sql.execute(querystr);
+}
+
+async function deleteUserData(clientId) {
+	querystr = `CALL DeleteUserData('${clientId}');`;
 	await sql.execute(querystr);
 }
 
@@ -376,7 +387,7 @@ module.exports = {
     cachedTrackExists,
 	cachedLyricsExists,
     setSessionMaster,
-	SessionMasterExists,
+	sessionMasterExists,
 	getSessionMasterId,
     getSessionCurrentModule,
     getCachedTrackItem,
@@ -395,11 +406,13 @@ module.exports = {
 	getSessionBasePlaylist,
 	saveSessionBasePlaylist,
 	getActiveSessions,
+	getActiveSessionCount,
 	updateSessionStatus,
 	getRequestingSessions,
 	getNextRequestedKaraokeTrack2Process,
 	advanceKaraokeTrackRequestStatus,
 	saveUserData,
+	deleteUserData,
 	getUserData,
 	submitTriviaResponse,
 	generateNextTriviaQuestionId,

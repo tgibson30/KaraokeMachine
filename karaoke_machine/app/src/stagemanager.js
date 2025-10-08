@@ -84,7 +84,7 @@ class StageManager {
 
             case 'error':
                 this.currentScene = 'error';
-                this.errMsg = 'Internal server error';
+                this.errMsg?this.errMsg:'Internal server error';
                 break;
 
             default:
@@ -99,7 +99,6 @@ class StageManager {
 
         saveSessionCurrentModule(this.sessionToken, this.currentScene);
         saveSessionModuleParams(this.sessionToken, JSON.stringify(this.currentSceneParams));
-        saveSessionBasePlaylist(this.sessionToken, this.basePlaylistId);
 
         return {
             scene: this.currentScene,
@@ -164,13 +163,19 @@ class StageManager {
         saveSessionModuleParams(this.sessionToken, JSON.stringify(this.currentSceneParams));
     }
 
+    setBasePlaylist(playlistId) {
+        this.basePlaylistId = playlistId;
+        saveSessionBasePlaylist(this.sessionToken, playlistId);
+    }
+
     overrideScene(sceneName) {
         this.currentScene = sceneName;
         if (sceneName === 'startup') initialize();
     }
 
-    signalError() {
+    signalError(errMsg) {
         this.currentScene = 'error';
+        this.errMsg = "Internal server error: " + errMsg;
         return this.sceneSelector();
     }
 }

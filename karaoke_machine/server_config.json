@@ -10,5 +10,6 @@
     "font": "Arial",
     "openAI_model": "gpt-4",
     "dev_mode": true,
-    "dev_allowed_origin": "http://192.168.4.75:5173"
+    "dev_allowed_origin": "http://192.168.4.75:5173",
+    "max_concurrent_sessions": 5
 }

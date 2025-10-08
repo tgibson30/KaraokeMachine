@@ -6,6 +6,7 @@ import AddSong from "../pages/AddSong";
 import LiveEvent from "../pages/LiveEvent";
 import SessionMasterControls from "../pages/SessionMasterControls";
 import Info from "../pages/Info";
+import SelectSessionPlaylist from "../pages/SelectSessionPlaylist";
 
 export default function KaraokeRouter() {
     return <BrowserRouter>

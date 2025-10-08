@@ -3,7 +3,7 @@ import { loadSessionVariables } from "../../../../shared/sessionVariableUtils";
 import UserIcon from "./UserIcon";
 
 export default function HeaderBar({header}) {
-    const [userData, setUserData] = useState();
+    const [userData, setUserData] = useState(undefined);
 
     const headerStyle = {
         alignContent: 'center',
@@ -34,7 +34,7 @@ export default function HeaderBar({header}) {
 
     useEffect(() => {
         const savedSessionVars = loadSessionVariables();
-        setUserData({name: savedSessionVars.name, iconColor: savedSessionVars.iconColor});
+        if (savedSessionVars?.name && savedSessionVars?.iconColor) setUserData({name: savedSessionVars.name, iconColor: savedSessionVars.iconColor});
     },[]);
 
     return  <>

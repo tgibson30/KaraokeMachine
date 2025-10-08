@@ -5,7 +5,7 @@ const spotifyAppClientId = json_data.spotify_client_id;
 const origin = document.location.origin;
 
 export async function authenticateSpotifyUser() {
-    redirectToAuthCodeFlow(spotifyAppClientId);
+    await redirectToAuthCodeFlow(spotifyAppClientId);
 }
 
 export async function getSpotifyWebToken() {
@@ -108,6 +108,42 @@ export async function queryTracks(searchText, webAuthToken) {
     }
 }
 
+export async function queryPlaylists(webAuthToken) {
+    const userId = await getUserId(webAuthToken);
+
+    const res = await fetch (`https://api.spotify.com/v1/users/${userId}/playlists`, {
+        method: "GET",
+        headers: {
+            'Authorization': `Bearer ${webAuthToken}`
+        }
+    })
+    if (res.status === 200) {
+        const userPlaylists = await res.json();
+        return userPlaylists.items;
+    } else {
+        const err = await res.json();
+        if (config.dev_mode) console.log("There was an error fetching user playlists", err);
+        return [];
+    }
+}
+
+export async function getUserId(webAuthToken) {
+    const res = await fetch ('https://api.spotify.com/v1/me', {
+        method: "GET",
+        headers: {
+            'Authorization': `Bearer ${webAuthToken}`
+        }
+    })
+    if (res.status === 200) {
+        const userInfo = await res.json();
+        return userInfo.id;
+    } else {
+        const err = await res.json();
+        if (config.dev_mode) console.log("There was an error fetching user ID from Spotify", err);
+        return [];
+    }
+}
+
 export function getArtistsFromMetadata(trackMetadata, delimiter) {
     const delim = delimiter?delimiter:" "
 
@@ -128,4 +164,20 @@ export function getTitleFromMetadata(trackMetadata) {
 
 export function getAlbumArtURLFromMetadata(trackMetadata) {
     return trackMetadata?.album.images[0].url?trackMetadata.album.images[0].url:'';
+}
+
+export function getPlaylistNameFromMetadata(playlistMetadata) {
+    return playlistMetadata?.name?playlistMetadata?.name:'';
+}
+
+export function getPlaylistAlbumArtURLFromMetadata(playlistMetadata) {
+    return playlistMetadata?.images[0].url?playlistMetadata.images[0].url:'';
+}
+
+export function getPlaylistTrackCountFromMetadata(playlistMetadata) {
+    return playlistMetadata?.tracks.total?playlistMetadata.tracks.total:0;
+}
+
+export function getPlaylistIdFromMetadata(playlistMetadata) {
+    return playlistMetadata?.id?playlistMetadata.id:'';
 }

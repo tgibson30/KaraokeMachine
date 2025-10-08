@@ -1,6 +1,7 @@
+const config = require('./server_config.json');
 const StageManager = require('./stagemanager');
 const { fetchKaraokeTrack } = require('./trackmanager');
-const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, markTrackFailed, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists, SessionMasterExists, getSessionMasterId } = require('./SQL');
+const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, markTrackFailed, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists, sessionMasterExists, getSessionMasterId, getActiveSessionCount } = require('./SQL');
 const { fetchLyrics } = require('./lyricsmanager');
 const { broadcastToAllClients } = require('./socketUtils');
 const { getStageManager } = require('./utils/getStageManager');
@@ -15,11 +16,17 @@ async function handleInitializeConnectionRequest(req) {
 
 		if (clientType === 'display') {
 			sessionToken = await retrieveSessionToken(clientId);
-			if (sessionToken === '') {
-				console.log("Unable to reassign display sessionToken. Starting a new session.");
-				sessionToken = await startNewSession();
+			const activeSessionCount = await getActiveSessionCount();
+
+			if (activeSessionCount < config.max_concurrent_sessions) {
+				if (sessionToken === '') {
+					console.log("Unable to reassign display sessionToken. Starting a new session.");
+					sessionToken = await startNewSession();
+				}
+				console.log("Assigned sessionToken: " + sessionToken);
+			} else {
+				console.log(`Unable to assign display sessionToken. Max concurrent sessions (${config.max_concurrent_sessions}) reached.`);
 			}
-			console.log("Assigned sessionToken: " + sessionToken);
 
 		} else if (clientType === 'user') {
 			const isValidSessionToken = await checkSessionToken(sessionToken);
@@ -34,14 +41,19 @@ async function handleInitializeConnectionRequest(req) {
 		console.log(`Client connection is using an unregistered or invalid clientId. clientType: ${clientType} clientId: '${clientId}'`);
 
 		if (clientType === 'display') {
-			sessionToken = await startNewSession();
-			console.log("New session token generated: " + sessionToken);
-			const stageManager = new StageManager(sessionToken, {basePlaylistId: req.basePlaylistId})
-			global.stageManagers.push({sessionToken: sessionToken, stageManager: stageManager});
+			const activeSessionCount = await getActiveSessionCount();
+
+			if (activeSessionCount < config.max_concurrent_sessions) {
+				sessionToken = await startNewSession();
+				console.log("New session token generated: " + sessionToken);
+				const stageManager = new StageManager(sessionToken);
+				global.stageManagers.push({sessionToken: sessionToken, stageManager: stageManager});
+			} else {
+				console.log(`Unable to assign display sessionToken. Max concurrent sessions (${config.max_concurrent_sessions}) reached.`);	
+			}
 		}
 
 		const isValidSessionToken = await checkSessionToken(sessionToken);
-
 		if (isValidSessionToken) {
 			clientId = await assignClientId(clientType, sessionToken);
 			console.log("Assigned clientId: " + clientId);
@@ -82,7 +94,7 @@ async function prepareServer(sessionToken) {
 		spotifyWebToken: spotifyWebToken
 	}
 
-	console.log(`Signaling ServerReady to session: ${sessionToken}`, res);
+	console.log(`Signaling ServerReady to session: ${sessionToken}`);
     const stageSocketId = await getSocketConnectionId(await getStageClientId(sessionToken));
 	io.to(stageSocketId).emit('ServerReady',res);
 }
