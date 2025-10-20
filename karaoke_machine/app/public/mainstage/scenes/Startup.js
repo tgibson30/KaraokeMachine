@@ -69,7 +69,17 @@ export class Startup_Module {
         // ctx.fillText(title, -textWidth/2, 0);
         
         ctx.shadowBlur=10;
-        ctx.fillStyle = "rgba(255, 255, 255, " + this.title_opacity + ")"; 
+        const bkgrndColor = {r:22, g:2, b:36};
+        const stylishColor1 = {r:228, g:0, b:120};
+        const stylishColor2 = {r:0, g:240, b:255};
+        const blendedColor1 = {r: (stylishColor1.r*this.title_opacity)+(bkgrndColor.r*(1-this.title_opacity)), g: (stylishColor1.g*this.title_opacity)+(bkgrndColor.g*(1-this.title_opacity)), b: (stylishColor1.b*this.title_opacity)+(bkgrndColor.b*(1-this.title_opacity))};
+        const blendedColor2 = {r: (stylishColor2.r*this.title_opacity)+(bkgrndColor.r*(1-this.title_opacity)), g: (stylishColor2.g*this.title_opacity)+(bkgrndColor.g*(1-this.title_opacity)), b: (stylishColor2.b*this.title_opacity)+(bkgrndColor.b*(1-this.title_opacity))};
+
+        const gradient = ctx.createLinearGradient(-textWidth/2, 0, (-textWidth/2)+textWidth, 0);
+        gradient.addColorStop(0, "rgb(" + blendedColor1.r + "," + blendedColor1.g + "," + blendedColor1.b + ")");
+        gradient.addColorStop(1, "rgb(" + blendedColor2.r + "," + blendedColor2.g + "," + blendedColor2.b + ")");
+        ctx.fillStyle = gradient;
+
         ctx.fillText(title, -textWidth/2, 0);
         ctx.restore();
     }

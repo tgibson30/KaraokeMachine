@@ -44,7 +44,9 @@ CREATE TABLE KaraokeTrackRequests (
     RequestedTrackId varchar(100) NOT NULL,
     Status varchar(50) NOT NULL,
     ErrorMessage varchar(1000),
-    Secret smallint NOT NULL
+    Secret smallint NOT NULL,
+    FallbackStatus varchar(25) DEFAULT 'not attempted',
+    FallbackOverrideFlag smallint DEFAULT 0
 );
 
 DROP TABLE IF EXISTS TriviaQuestions;
@@ -80,7 +82,9 @@ cli.ClientId AS ClientId,
 req.RequestedTrackId AS TrackId,
 req.Status AS Status,
 req.ErrorMessage AS ErrorMessage,
-req.Secret AS Secret
+req.Secret AS Secret,
+req.FallbackStatus AS FallbackStatus,
+req.FallbackOverrideFlag AS FallbackOverrideFlag
 FROM KaraokeTrackRequests AS req
 INNER JOIN Sessions AS ses
     ON req.SessionKey = ses.SessionKey

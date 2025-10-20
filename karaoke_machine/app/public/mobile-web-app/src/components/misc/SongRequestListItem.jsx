@@ -15,11 +15,17 @@ export default function SongRequestListItem(params) {
 
     const [server] = useContext(ServerContext);
 
+    const errObj = {
+        header: "Unable to process this track",
+        body: params?.errorMessage,
+        warning: params.status === 'failed' && params.fallbackStatus === 'not attempted'
+    }
+
     const parentStyle = {
         marginBottom: 10,
         padding: 0,
         width: '94%',
-        opacity: (params.status==='played' || params.status==='failed')?0.4:1
+        opacity: (params.status==='played' || (params.status==='failed' && params.fallbackStatus==='failed'))?0.4:1
     }
 
     const defaultImageStyle = {
@@ -96,7 +102,7 @@ export default function SongRequestListItem(params) {
     }
     
     const artistStyle = {
-        width: '120%',
+        width: '110%',
         fontSize: 14,
         fontWeight: 100,
         color:'white',
@@ -144,7 +150,7 @@ export default function SongRequestListItem(params) {
                         <Card.Text style={titleStyle}>???</Card.Text>
                         <Card.Text style={artistStyle}>{`Surprise song from ${userData.name}`}</Card.Text>
                     </Container>
-                    {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28} onClick={params.status==='failed'?() => params.errorPushCallback(params?.errorMessage):undefined}/>:<></>}
+                    {params.status!=='played'?<RequestStatusIndicator status={(params.status === 'failed' && params.fallbackStatus === 'not attempted')?'fallback':params.status} size={28} onClick={['failed','fallback'].includes(params.status)?() => params.errorPushCallback(errObj):undefined}/>:<></>}
                     <UserIcon style={{marginLeft: 8}} userData={userData} size={64}/>
                 </Card.Body>
                 :<Card.Body style={bodyStyle}>
@@ -153,7 +159,7 @@ export default function SongRequestListItem(params) {
                         <Card.Text style={titleStyle}>{trackMetadata.title}</Card.Text>
                         <Card.Text style={artistStyle}>{trackMetadata.artists}</Card.Text>
                     </Container>
-                    {params.status!=='played'?<RequestStatusIndicator status={params.status} size={28} onClick={params.status==='failed'?() => params.errorPushCallback(params?.errorMessage):undefined}/>:<></>}
+                    {params.status!=='played'?<RequestStatusIndicator status={(params.status === 'failed' && params.fallbackStatus === 'not attempted')?'fallback':params.status} size={28} onClick={['failed','fallback'].includes(params.status)?() => params.errorPushCallback(errObj):undefined}/>:<></>}
                     <UserIcon style={{marginLeft: 8}} userData={userData} size={64}/>
                 </Card.Body>}
             </>

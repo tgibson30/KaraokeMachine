@@ -4,8 +4,8 @@ import { decodeTriviaQuestion } from "../../shared/miscUtils.js";
 import { BACKGROUND_COLOR, DEBUG_MODE, FONT } from "../../shared/settings.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { ScoreScreen } from "../overlays/ScoreScreen.js";
-import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
-import { generateUserIcons } from "../utilites/UserIcon.js";
+import { getTrackInfo } from "../utilities/SpotifyPlayer.js";
+import { generateUserIcons } from "../utilities/UserIcon.js";
 import { DiscoverNewMusic_Module } from "./DiscoverNewMusic.js";
 
 //TODO: Add more styling, implement trivia score board
@@ -30,7 +30,6 @@ export class MusicTriviaType1_Scene {
 
         this.triviaQuestionId = params.triviaQuestionId;
         this.questionFont = "6rem " + this.font;
-        console.log(params);
         this.decodedQuestion = decodeTriviaQuestion(params.triviaQuestion);
         this.question = breakUpLine(this.decodedQuestion.question, this.ctx, this.questionFont, 75);
         this.correctAnswer = this.decodedQuestion.correct_answer;
@@ -77,7 +76,6 @@ export class MusicTriviaType1_Scene {
         this.userResponseRevealAnimationPhase = 0;
         this.easeInOutFunc = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
         this.userIcons = generateUserIcons(this.ctx, USERLIST, 25, this.font);
-        console.log(this.userIcons);
         this.showUserScorePhase = 0;
         this.scoreScreen;
     }
@@ -161,6 +159,7 @@ export class MusicTriviaType1_Scene {
         ctx.translate(ctx.canvas.width/2, ctx.canvas.height/2 - (u*ctx.canvas.height));
         ctx.globalAlpha = alpha;
 
+        this.drawBackgroundElements(ctx);
         this.drawHeader(ctx);
         this.drawQuestion(ctx);
         this.drawResponses(ctx);
@@ -209,7 +208,16 @@ export class MusicTriviaType1_Scene {
         ctx.font = finalFontSize + "rem " + this.font;
         const finalTextWidth = ctx.measureText(header).width;
 
-        ctx.fillStyle = "rgb(255, 255, 255)"; 
+        //ctx.fillStyle = "rgb(255, 255, 255)"; 
+        const readableColor = {r:255, g:255, b:255};
+        const stylishColor1 = {r:228, g:0, b:120};
+        const stylishColor2 = {r:0, g:240, b:255};
+
+        const u = Math.min(this.openingAnimationPhase*4,1);
+        const gradient = ctx.createLinearGradient(-finalTextWidth/2, finalYPos, (-finalTextWidth/2)+finalTextWidth, finalYPos);
+        gradient.addColorStop(0, "rgb(" + (stylishColor1.r*(1-u) + readableColor.r*u) + "," + (stylishColor1.g*(1-u) + readableColor.g*u) + "," + (stylishColor1.b*(1-u) + readableColor.b*u) + ")");
+        gradient.addColorStop(1, "rgb(" + (stylishColor2.r*(1-u) + readableColor.r*u) + "," + (stylishColor2.g*(1-u) + readableColor.g*u) + "," + (stylishColor2.b*(1-u) + readableColor.b*u) + ")");
+        ctx.fillStyle = gradient;
         ctx.fillText(header, -finalTextWidth/2, finalYPos);
 
         ctx.restore();
@@ -502,10 +510,34 @@ export class MusicTriviaType1_Scene {
         if (this.timerVisible) {
             if (this.timerYOffeset > 0) this.timerYOffeset -= (20/1000)*timedelta;
 
-            ctx.fillStyle = "rgb(255, 255, 255)"; 
+            const gradient = ctx.createLinearGradient(-ctx.canvas.width/2, ctx.canvas.height/2 - 20 + this.timerYOffeset, ctx.canvas.width/2, ctx.canvas.height/2 - 20 + this.timerYOffeset);
+            gradient.addColorStop(0, "#E40078");
+            gradient.addColorStop(1, "#00F0FF");
+            ctx.fillStyle = gradient;
+
             const barWidth = ctx.canvas.width * (this.timer/this.responseSubmissionDuration);
             ctx.fillRect(-ctx.canvas.width/2, ctx.canvas.height/2 - 20 + this.timerYOffeset, barWidth, 20);
         }
+
+        ctx.restore();
+    }
+
+    drawBackgroundElements(ctx) {
+        ctx.save();
+        const dot1 = {x: 0, y: -ctx.canvas.height*1.75, r: ctx.canvas.width};
+
+        const gradient1 = ctx.createRadialGradient(dot1.x, dot1.y, 25, dot1.x, dot1.y, dot1.r);
+        const phase = Math.min(4*this.openingAnimationPhase,1);
+        const bkgrndColor = {r:22, g:2, b:36};
+        const dotColor = {r:228, g:0, b:120};
+        const blendedColor = {r: (dotColor.r*phase)+(bkgrndColor.r*(1-phase)), g: (dotColor.g*phase)+(bkgrndColor.g*(1-phase)), b: (dotColor.b*phase)+(bkgrndColor.b*(1-phase))};
+        gradient1.addColorStop(0, "rgb(" + blendedColor.r + "," + blendedColor.g + "," + blendedColor.b + ")");
+        gradient1.addColorStop(1, BACKGROUND_COLOR);
+
+        ctx.beginPath();
+        ctx.arc(dot1.x, dot1.y,dot1.r,0,2*Math.PI);
+        ctx.fillStyle = gradient1;
+        ctx.fill();
 
         ctx.restore();
     }

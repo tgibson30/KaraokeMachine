@@ -26,6 +26,11 @@ function setupExpress() {
 		res.sendFile('/app/public/mainstage/index.html');
 	});
 
+	app.use('/mobile-web-app/dist/assets/:file', (req, res) => {
+		const file = req.params.file;
+		res.sendFile(`/app/public/mobile-web-app/dist/assets/${file}`);
+	});
+
 	app.use('/KaraokeMachine/qrcode/sessionToken/:sessionToken', (req, res) => {
 		res.render('/app/public/mobile-web-app/public/index.pug', { sessionToken: req.params.sessionToken });
 	});

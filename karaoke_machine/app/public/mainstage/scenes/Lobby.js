@@ -3,8 +3,8 @@ import { DEBUG_MODE, FONT, BACKGROUND_COLOR } from "../../shared/settings.js";
 import { saveSessionVariables } from "../../shared/sessionVariableUtils.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { MusicCard } from "../overlays/MusicCard.js";
-import { QRCode } from "../utilites/qrcode.js";
-import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
+import { QRCode } from "../utilities/qrcode.js";
+import { getTrackInfo } from "../utilities/SpotifyPlayer.js";
 
 // based on the status of the application
 export class Lobby_Module {

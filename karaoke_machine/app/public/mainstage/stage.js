@@ -3,7 +3,7 @@ import { loadSessionVariables } from "../shared/sessionVariableUtils.js";
 import { ServerLink } from "./ServerLink.js";
 import { getSceneObj } from "./getSceneObj.js";
 import { LoadingScreen } from "./overlays/LoadingScreen.js";
-import { AudioManager } from "./utilites/AudioManager.js";
+import { AudioManager } from "./utilities/AudioManager.js";
 
 function  handleClick() {
     USER_INTERACTION_SET = true;
@@ -64,15 +64,22 @@ async function loop (timestamp) {
         if ( !nowPlaying.sceneComplete ) {
                 //await nowPlaying.update(timestamp, timedelta);
                 if (canUpdateNowPlaying) {
-                    nowPlaying.update(timestamp, timedelta).then(() => canUpdateNowPlaying = true);
                     canUpdateNowPlaying = false;
+                    nowPlaying.update(timestamp, timedelta)
+                    .then(() => canUpdateNowPlaying = true)
+                    .catch((errMsg) => {
+                        const sceneType = nowPlaying.sceneType;
+                        if (DEBUG_MODE) console.log(errMsg);
+                        else nowPlaying = signalError(`${errMsg} Scene: ${sceneType}`);
+                        canUpdateNowPlaying = true;
+                    });
                 }
-            try {
-                //await nowPlaying.update(timestamp, timedelta)
-            } catch (error) {
-                const sceneType = nowPlaying.sceneType;
-                nowPlaying = signalError(`${error} Scene: ${sceneType}`);
-            }
+            // try {
+            //     //await nowPlaying.update(timestamp, timedelta)
+            // } catch (error) {
+            //     const sceneType = nowPlaying.sceneType;
+            //     nowPlaying = signalError(`${error} Scene: ${sceneType}`);
+            // }
             if (nowPlaying.errFlag) {
                 const sceneType = nowPlaying.sceneType;
                 const errMsg = nowPlaying.errMsg;
@@ -113,7 +120,7 @@ async function loop (timestamp) {
     }
 
     if (updateModuleFlag && server.sceneReady() && !errFlag) {
-        if (INTERRUPTED_SESSION_FLAG && !WEB_PLAYER_READY) { // if browser was restarted, it's annoying to handle initializing players in the modules, let them finish before going back into them
+        if (INTERRUPTED_SESSION_FLAG && (!WEB_PLAYER_READY || !YOUTUBEIFRAMEAPIREADY)) { // if browser was restarted, it's annoying to handle initializing players in the modules, let them finish before going back into them
             // do nothing
         } else {
             if (server.error()) {
@@ -128,6 +135,7 @@ async function loop (timestamp) {
                 if (!nowPlaying) nowPlaying = signalError("Server responded with a non-existant scene!");
             }
             updateModuleFlag = false;
+            if (INTERRUPTED_SESSION_FLAG) INTERRUPTED_SESSION_FLAG = false;
             if (DEBUG_MODE && nowPlaying) console.log("Playing scene: " + nowPlaying.sceneType);
         }
     }
@@ -147,7 +155,11 @@ function signalError(errMsg) {
     errFlag = true;
     if (DEBUG_MODE) console.log("Error:", errMsg);
     const errorScene = getSceneObj("error", {ctx: ctx, errMsg: errMsg})
+    server.signalErrorToServer();
     stopRequest = true;
+
+    document.getElementById("player").style.display = "none";
+    if (YOUTUBEIFRAMEPLAYER) YOUTUBEIFRAMEPLAYER.stopVideo();
 
     return errorScene;
 }

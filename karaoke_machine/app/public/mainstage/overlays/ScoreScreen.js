@@ -1,5 +1,5 @@
 import { FONT } from "../../shared/settings.js";
-import { generateUserIcons } from "../utilites/UserIcon.js";
+import { generateUserIcons } from "../utilities/UserIcon.js";
 
 // required trackInfo proerties: title, artist, albumArt (Image object)
 export class ScoreScreen {
@@ -64,7 +64,10 @@ export class ScoreScreen {
         const textWidth = ctx.measureText(header).width;
         const ypos = -ctx.canvas.height/2 + textHeight + 50;
 
-        ctx.fillStyle = 'rgb(255, 255, 255)';
+        const gradient1 = ctx.createLinearGradient(-textWidth/2, ypos, (-textWidth/2)+textWidth, ypos);
+        gradient1.addColorStop(0, "#E40078");
+        gradient1.addColorStop(1, "#00F0FF");
+        ctx.fillStyle = gradient1;
         ctx.fillText(header,-textWidth/2, ypos);
 
         ctx.restore();
@@ -77,8 +80,14 @@ export class ScoreScreen {
         const u = this.easeInOutFunc(this.barPhase);
         const axisWidth = ctx.canvas.width/1.5;
 
-        ctx.fillStyle = 'rgb(255, 255, 255)';
-        ctx.fillRect(-(u*axisWidth/2), this.axisYPos, u*axisWidth, 5);
+        const pos = {x: -(u*axisWidth/2), y: this.axisYPos}
+
+        const gradient1 = ctx.createLinearGradient(pos.x, pos.y, pos.x + u*axisWidth, pos.y);
+        gradient1.addColorStop(0, "#E40078");
+        gradient1.addColorStop(1, "#00F0FF");
+
+        ctx.fillStyle = gradient1;
+        ctx.fillRect(pos.x, pos.y, u*axisWidth, 5);
 
         ctx.restore();
     }

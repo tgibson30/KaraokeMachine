@@ -1,6 +1,6 @@
 import { DISCOVER_MUSIC_DURATION, FONT } from "../../shared/settings.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
-import { getTrackInfo } from "../utilites/SpotifyPlayer.js";
+import { getTrackInfo } from "../utilities/SpotifyPlayer.js";
 
 export class DiscoverNewMusic_Module {
     constructor(params) {
@@ -67,7 +67,7 @@ export class DiscoverNewMusic_Module {
             };
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
             const startPos = Math.floor(this.trackInfo.duration*0.25);
-            AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:3500})
+            AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:3500});
         }
 
         if (AUDIO_MANAGER.ready) this.ready = true;

@@ -54,7 +54,8 @@ BEGIN
    FROM Clients c
    INNER JOIN Sessions s
       ON s.SessionKey = c.SessionKey
-   WHERE c.ClientId = _clientId;
+   WHERE c.ClientId = _clientId
+   AND s.Status = 'active';
 
    RETURN _sessionToken;
 END;
@@ -63,7 +64,7 @@ DROP FUNCTION IF EXISTS SessionExists;
 CREATE FUNCTION SessionExists(_sessionToken varchar(20)) RETURNS varchar(5)
 DETERMINISTIC
 BEGIN
-   IF EXISTS (SELECT 1 FROM Sessions WHERE SessionToken = _sessionToken) THEN
+   IF EXISTS (SELECT 1 FROM Sessions WHERE SessionToken = _sessionToken AND Status = 'active') THEN
       RETURN 'true';
    ELSE
       RETURN 'false';
@@ -442,7 +443,7 @@ BEGIN
    AND SessionKey = _sessionKey
    AND RequestedTrackId = _trackId
    AND Status <> 'played'
-   AND Status <> 'failed'
+   AND (Status <> 'failed' OR (Status = 'failed' AND FallbackStatus = 'not attempted'))
    ORDER BY RequestKey
    LIMIT 1
    );
@@ -471,6 +472,55 @@ BEGIN
 
    UPDATE KaraokeTrackRequests
    SET Status = 'played'
+   WHERE RequestKey = _requestKey;
+END;
+
+DROP PROCEDURE IF EXISTS MarkKaraokeTrackRequestFallbackAttempting;
+CREATE PROCEDURE MarkKaraokeTrackRequestFallbackAttempting(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _requestKey int;
+   SET _requestKey = GetActiveRequestKey(_trackId, _sessionToken, _clientId);
+
+   UPDATE KaraokeTrackRequests
+   SET Status = 'fallback',
+   FallbackStatus = 'attempting'
+   WHERE RequestKey = _requestKey;
+END;
+
+DROP PROCEDURE IF EXISTS SetKaraokeTrackRequestFallbackOverrideFlag;
+CREATE PROCEDURE SetKaraokeTrackRequestFallbackOverrideFlag(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _requestKey int;
+   SET _requestKey = GetActiveRequestKey(_trackId, _sessionToken, _clientId);
+
+   UPDATE KaraokeTrackRequests
+   SET FallbackOverrideFlag = 1
+   WHERE RequestKey = _requestKey;
+END;
+
+DROP PROCEDURE IF EXISTS MarkKaraokeTrackRequestFallbackAttemptSuccessful;
+CREATE PROCEDURE MarkKaraokeTrackRequestFallbackAttemptSuccessful(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _requestKey int;
+   SET _requestKey = GetActiveRequestKey(_trackId, _sessionToken, _clientId);
+
+   UPDATE KaraokeTrackRequests
+   SET FallbackStatus = 'success'
+   WHERE RequestKey = _requestKey;
+END;
+
+DROP PROCEDURE IF EXISTS MarkKaraokeTrackRequestFallbackAttemptFailed;
+CREATE PROCEDURE MarkKaraokeTrackRequestFallbackAttemptFailed(_trackId varchar(100), _sessionToken varchar(4), _clientId varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _requestKey int;
+   SET _requestKey = GetActiveRequestKey(_trackId, _sessionToken, _clientId);
+
+   UPDATE KaraokeTrackRequests
+   SET FallbackStatus = 'failed'
    WHERE RequestKey = _requestKey;
 END;
 

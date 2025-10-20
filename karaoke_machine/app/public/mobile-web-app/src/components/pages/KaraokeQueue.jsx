@@ -47,10 +47,11 @@ export default function KaraokeQueue() {
         if (itemsLoadedCounter.current === karaokeQueue.length) scrollToActiveQueueItem();
     }
 
-    function handleErrorPush(errMsg) {
+    function handleErrorPush(errObj) {
         if (!error) setError({
-            header: "Unable to process this track",
-            body: errMsg
+            header: errObj.header,
+            body: errObj.body,
+            warning: (errObj.warning === true || errObj.warning === false)?errObj.warning:false
         });
     }
 
@@ -95,7 +96,7 @@ export default function KaraokeQueue() {
                 </>
                 }
             </div>
-            {error?<ErrorOverlay header={error.header} body={error.body} close={handleClearError} />:<></>}
+            {error?<ErrorOverlay {...error} close={handleClearError} />:<></>}
         </div>
     </>
 }

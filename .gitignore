@@ -7,6 +7,9 @@ spotify_client_id.json
 *.cert
 *.pem
 *.key
+*_old.*
+scratchpad
+
 
 # Logs
 logs

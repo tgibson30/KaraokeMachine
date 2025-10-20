@@ -1,8 +1,8 @@
 import { DEBUG_MODE, FONT, LYRICS_FONT_SIZE } from "../../shared/settings.js";
 import { ClickToStart_Overlay } from "../overlays/ClickToStart.js";
 import { LyricsTimingChange } from "../overlays/LyricsTimingChange.js";
-import { getLyrics } from "../utilites/getLyrics.js";
-import { getArtistsFromMetadata, getTrackInfo } from "../utilites/SpotifyPlayer.js";
+import { getLyrics } from "../utilities/getLyrics.js";
+import { getArtistsFromMetadata, getTrackInfo } from "../utilities/SpotifyPlayer.js";
 
 //TODO: convert to using LyricsDrawer from lyricsUtils
 

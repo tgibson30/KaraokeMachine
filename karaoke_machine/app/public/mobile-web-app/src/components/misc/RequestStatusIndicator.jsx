@@ -27,6 +27,8 @@ export default function RequestStatusIndicator(params) {
                 return SvgSpinnersBarsScaleMiddle();
             case 'played':
                 return;
+            case 'fallback':
+                return <Icon icon="material-symbols-light:warning-outline-rounded" width={params.size} height={params.size} />
             case 'failed':
                 return <Icon icon="material-symbols-light:error-outline-rounded" width={params.size} height={params.size} />
             default:
@@ -51,6 +53,9 @@ export default function RequestStatusIndicator(params) {
                 break;
             case 'played':
                 color = '#D3D3D3';
+                break;
+            case 'fallback':
+                color = '#FED000';
                 break;
             case 'failed':
                 color = config.tertiary_color;

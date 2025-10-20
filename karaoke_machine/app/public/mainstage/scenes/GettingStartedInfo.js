@@ -1,4 +1,4 @@
-import { DEBUG_MODE, FONT } from "../../shared/settings.js";
+import { BACKGROUND_COLOR, DEBUG_MODE, FONT } from "../../shared/settings.js";
 
 // based on the status of the application
 export class GettingStartedInfo_Module {
@@ -39,14 +39,11 @@ export class GettingStartedInfo_Module {
     }
 
     async update(timestamp,timedelta) {
-        //this.time += timedelta;
         let ctx = this.ctx;
         
-        if (this.opacity < 1 && this.fadein) this.opacity += timedelta/600;
+        if (this.opacity < 1 && this.fadein) this.opacity = Math.min(this.opacity += timedelta/600,1);
         else if (this.fadein) this.fadein = false;
-        if (this.opacity > 0 && this.fadeout) this.opacity -= timedelta/600;
-        
-        //if (this.time < 1000) this.animationStage = 0;
+        if (this.opacity > 0 && this.fadeout) this.opacity = Math.max(this.opacity -= timedelta/600,0);
 
         if (this.subanimation_complete && !this.finalizeScene) {
             if (this.animationStage <= 0) {
@@ -87,6 +84,12 @@ export class GettingStartedInfo_Module {
         const text_y = -550;
         const text_yoffset = 300;
 
+        const bkgrndColor = {r:22, g:2, b:36};
+        const stylishColor1 = {r:228, g:0, b:120};
+        const stylishColor2 = {r:0, g:240, b:255};
+        const blendedColor1 = {r: (stylishColor1.r*alpha)+(bkgrndColor.r*(1-alpha)), g: (stylishColor1.g*alpha)+(bkgrndColor.g*(1-alpha)), b: (stylishColor1.b*alpha)+(bkgrndColor.b*(1-alpha))};
+        const blendedColor2 = {r: (stylishColor2.r*alpha)+(bkgrndColor.r*(1-alpha)), g: (stylishColor2.g*alpha)+(bkgrndColor.g*(1-alpha)), b: (stylishColor2.b*alpha)+(bkgrndColor.b*(1-alpha))};
+
         const text_yscrolloffset_target = -this.animationStage * text_yoffset;
         //if (this.text_yscrolloffset > text_yscrolloffset_target + 1) this.text_yscrolloffset -= (Math.abs(text_yoffset)/1000)*timedelta;
 
@@ -104,17 +107,38 @@ export class GettingStartedInfo_Module {
         ctx.font = "4.5rem " + this.font;
         ctx.fillText("Use your phone to", static_text_x, text_y);
         ctx.fillText("", dynamic_text_x, text_y - this.text_yscrolloffset); // place holder
-        ctx.fillText("add songs to the queue", dynamic_text_x, text_y - text_yoffset - this.text_yscrolloffset);
-        ctx.fillText("answer trivia questions", dynamic_text_x, text_y - 2*text_yoffset - this.text_yscrolloffset);
-        ctx.fillText("get real time lyrics", dynamic_text_x, text_y - 3*text_yoffset - this.text_yscrolloffset);
+
+        let text = "add songs to the queue";
+        let textWidth = ctx.measureText(text).width;
+        const gradient1 = ctx.createLinearGradient(dynamic_text_x, text_y - text_yoffset - this.text_yscrolloffset, dynamic_text_x+textWidth, text_y - text_yoffset - this.text_yscrolloffset);
+        gradient1.addColorStop(0, "rgb(" + blendedColor1.r + "," + blendedColor1.g + "," + blendedColor1.b + ")");
+        gradient1.addColorStop(1, "rgb(" + blendedColor2.r + "," + blendedColor2.g + "," + blendedColor2.b + ")");
+        ctx.fillStyle = gradient1;
+        ctx.fillText(text, dynamic_text_x, text_y - text_yoffset - this.text_yscrolloffset);
+
+        text = "answer trivia questions";
+        textWidth = ctx.measureText(text).width;
+        const gradient2 = ctx.createLinearGradient(dynamic_text_x, text_y - 2*text_yoffset - this.text_yscrolloffset, dynamic_text_x+textWidth, text_y - 2*text_yoffset - this.text_yscrolloffset);
+        gradient2.addColorStop(0, "rgb(" + blendedColor1.r + "," + blendedColor1.g + "," + blendedColor1.b + ")");
+        gradient2.addColorStop(1, "rgb(" + blendedColor2.r + "," + blendedColor2.g + "," + blendedColor2.b + ")");
+        ctx.fillStyle = gradient2;
+        ctx.fillText(text, dynamic_text_x, text_y - 2*text_yoffset - this.text_yscrolloffset);
+
+        text = "get real time lyrics";
+        textWidth = ctx.measureText(text).width;
+        const gradient3 = ctx.createLinearGradient(dynamic_text_x, text_y - 3*text_yoffset - this.text_yscrolloffset, dynamic_text_x+textWidth, text_y - 3*text_yoffset - this.text_yscrolloffset);
+        gradient3.addColorStop(0, "rgb(" + blendedColor1.r + "," + blendedColor1.g + "," + blendedColor1.b + ")");
+        gradient3.addColorStop(1, "rgb(" + blendedColor2.r + "," + blendedColor2.g + "," + blendedColor2.b + ")");
+        ctx.fillStyle = gradient3;
+        ctx.fillText(text, dynamic_text_x, text_y - 3*text_yoffset - this.text_yscrolloffset);
 
         const text_height = 75;
-        const text_window = 0.3*text_height;
-        //ctx.fillStyle = "rgba(0, 0, 0)"; 
+        const text_window = 0.3*text_height; 
         ctx.fillStyle = "#160224"; // Match background color
         ctx.fillRect(dynamic_text_x, -this.screenHeight/2, 800, Math.abs((-this.screenHeight/2) - text_y + text_height));
         ctx.fillRect(dynamic_text_x, text_y + text_window, 800, Math.abs(text_y + text_window - this.screenHeight/2));
 
+        this.drawBackgroundElements(ctx,this.opacity);
         this.drawPhone(ctx, alpha, timedelta);
 
         ctx.restore();
@@ -357,5 +381,25 @@ export class GettingStartedInfo_Module {
         ctx.fillStyle = color;
         ctx.fill();
         ctx.restore();
-      }
+    }
+
+    drawBackgroundElements(ctx,alpha) {
+        ctx.save();
+        const dot1 = {x: 0, y: ctx.canvas.height*1.5, r: ctx.canvas.width*0.8};
+
+        const gradient1 = ctx.createRadialGradient(dot1.x, dot1.y, 25, dot1.x, dot1.y, dot1.r);
+        const phase = Math.min(4*alpha,1);
+        const bkgrndColor = {r:22, g:2, b:36};
+        const dotColor = {r:0, g:240, b:255};
+        const blendedColor = {r: (dotColor.r*phase)+(bkgrndColor.r*(1-phase)), g: (dotColor.g*phase)+(bkgrndColor.g*(1-phase)), b: (dotColor.b*phase)+(bkgrndColor.b*(1-phase))};
+        gradient1.addColorStop(0, "rgb(" + blendedColor.r + "," + blendedColor.g + "," + blendedColor.b + ")");
+        gradient1.addColorStop(1, BACKGROUND_COLOR);
+
+        ctx.beginPath();
+        ctx.arc(dot1.x, dot1.y,dot1.r,0,2*Math.PI);
+        ctx.fillStyle = gradient1;
+        ctx.fill();
+
+        ctx.restore();
+    }
  }

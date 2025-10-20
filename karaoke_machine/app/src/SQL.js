@@ -202,20 +202,29 @@ async function addTrack2KaraokeQueue(trackId, secret, sessionToken, clientId) {
 }
 
 async function getKaraokeQueue(sessionToken) {
-	querystr = `SELECT RequestKey As requestKey, ClientId AS clientId, TrackId AS trackId, Status AS status, ErrorMessage AS errorMessage, Secret AS secret FROM KaraokeQueue WHERE SessionToken = '${sessionToken}';`;
+	querystr = `SELECT RequestKey As requestKey, ClientId AS clientId, TrackId AS trackId, Status AS status, FallbackStatus AS fallbackStatus, ErrorMessage AS errorMessage, Secret AS secret FROM KaraokeQueue WHERE SessionToken = '${sessionToken}';`;
 	const [rows] = await sql.execute(querystr);
 
 	const karaokeQueue = rows.map(reqItem => {
-		const mappedReqItem = {...reqItem, secret:reqItem.secret===1?true:false};
+		const mappedReqItem = {...reqItem, secret:reqItem.secret===1};
 		return mappedReqItem;
 	})
 	return karaokeQueue;
 }
 
-async function getNextKaraokeTrack(sessionToken) {
-	querystr = `SELECT ClientId AS clientId, TrackId AS trackId, Status AS status FROM KaraokeQueue WHERE SessionToken = '${sessionToken}' AND Status <> 'played' AND Status <> 'failed';`;
+async function getCurrentlyPlayingKaraokeTrack(sessionToken) {
+	querystr = `SELECT ClientId AS clientId, TrackId AS trackId, Status AS status, FallbackStatus AS fallbackStatus, FallbackOverrideFlag AS fallbackOverrideFlag FROM KaraokeQueue WHERE SessionToken = '${sessionToken}' AND Status = 'playing' OR (Status = 'failed' AND FallbackStatus = 'not attempted');`;
 	const [rows] = await sql.execute(querystr);
-	return rows[0];
+	const trackData = rows[0];
+	return {...trackData, fallbackOverrideFlag:trackData?.fallbackOverrideFlag===1};
+}
+
+async function getNextKaraokeTrack(sessionToken) {
+	querystr = `SELECT ClientId AS clientId, TrackId AS trackId, Status AS status, FallbackStatus AS fallbackStatus, FallbackOverrideFlag AS fallbackOverrideFlag FROM KaraokeQueue WHERE SessionToken = '${sessionToken}' AND Status = 'ready' OR (Status = 'failed' AND FallbackStatus = 'not attempted');`;
+	const [rows] = await sql.execute(querystr);
+	const trackData = rows[0];
+	if (trackData) return {...trackData, fallbackOverrideFlag:trackData?.fallbackOverrideFlag===1};
+	else return undefined;
 }
 
 async function getNextRequestedKaraokeTrack2Process() {
@@ -234,8 +243,29 @@ async function markKaraokeTrackRequestPlaying(trackId, sessionToken, clientId) {
 	await sql.execute(querystr);
 }
 
+// Will only mark the status of the request as played if the current status is playing
 async function markKaraokeTrackRequestPlayed(trackId, sessionToken, clientId) {
 	querystr = `CALL MarkKaraokeTrackRequestPlayed('${trackId}','${sessionToken}','${clientId}');`;
+	await sql.execute(querystr);
+}
+
+async function markKaraokeTrackRequestFallbackAttempting(trackId, sessionToken, clientId) {
+	querystr = `CALL MarkKaraokeTrackRequestFallbackAttempting('${trackId}','${sessionToken}','${clientId}');`;
+	await sql.execute(querystr);
+}
+
+async function markKaraokeTrackRequestFallbackAttemptFailed(trackId, sessionToken, clientId) {
+	querystr = `CALL MarkKaraokeTrackRequestFallbackAttemptFailed('${trackId}','${sessionToken}','${clientId}');`;
+	await sql.execute(querystr);
+}
+
+async function markKaraokeTrackRequestFallbackAttemptSuccessful(trackId, sessionToken, clientId) {
+	querystr = `CALL MarkKaraokeTrackRequestFallbackAttemptSuccessful('${trackId}','${sessionToken}','${clientId}');`;
+	await sql.execute(querystr);
+}
+
+async function setKaraokeTrackRequestFallbackOverrideFlag(trackId, sessionToken, clientId) {
+	querystr = `CALL SetKaraokeTrackRequestFallbackOverrideFlag('${trackId}','${sessionToken}','${clientId}');`;
 	await sql.execute(querystr);
 }
 
@@ -396,9 +426,14 @@ module.exports = {
     saveSessionModuleParams,
     getSessionModuleParams,
 	getKaraokeQueue,
+	getCurrentlyPlayingKaraokeTrack,
 	getNextKaraokeTrack,
 	markKaraokeTrackRequestPlaying,
 	markKaraokeTrackRequestPlayed,
+	markKaraokeTrackRequestFallbackAttemptFailed,
+	markKaraokeTrackRequestFallbackAttemptSuccessful,
+	markKaraokeTrackRequestFallbackAttempting,
+	setKaraokeTrackRequestFallbackOverrideFlag,
 	getSocketConnectionId,
 	saveSocketConnectionId,
 	getStageClientId,

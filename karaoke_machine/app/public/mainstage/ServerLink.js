@@ -71,6 +71,19 @@ export class ServerLink {
         if (DEBUG_MODE) console.log("Request sent:", requestType, req);
     }
 
+    signalErrorToServer(errMsg) {
+        if (!SESSIONTOKEN || !CLIENTID) return;
+
+        let req = {
+            clientId: CLIENTID,
+            sessionToken: SESSIONTOKEN,
+            clientType: this.clientType,
+            payload: errMsg
+        }
+        this.socket.emit("ErrorSignal", req);
+        if (DEBUG_MODE) console.log("Signaled error to server:", req);
+    }
+
     broadcastToAllUsers(message, payload) {
         const req = {
             clientId: CLIENTID,

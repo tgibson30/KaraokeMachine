@@ -64,12 +64,12 @@ export default function SessionMasterControls() {
             <div style={containerStyle}>
                 <div style={columnStyle}>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("StartSession")} disabled={!(currentScene === 'lobby')}><div style={buttonContainerStyle}><Icon icon="bi:play-fill" width="48" height="48" />Start Session</div></Button>
-                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("Server: DecreaseLyricOffset",250)} >- Lyrics Offset</Button>
-                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 3</Button>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("Server: DecreaseLyricOffset",250)} disabled={currentScene==='video_player'}><Icon icon="ic:round-minus" width="48" height="48" /><br/>Lyrics Offset</Button>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("FallbackKaraokeSong")} disabled={currentScene==='video_player'}><Icon icon="mdi:youtube" width="48" height="48" /><br/>Fallback to YouTube</Button>
                 </div>
                 <div style={columnStyle}>
-                <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("SkipScene")} disabled={['startup', 'lobby', 'info_screen', 'discover_new_music'].indexOf(currentScene) > -1}><div style={buttonContainerStyle}><Icon icon="bi:skip-end-fill" width="48" height="48" />Skip Current Scene</div></Button>
-                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("Server: IncreaseLyricOffset",250)} >+ Lyrics Offset</Button>
+                <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("SkipScene")} disabled={['startup', 'lobby', 'info_screen', 'discover_new_music'].includes(currentScene)}><div style={buttonContainerStyle}><Icon icon="bi:skip-end-fill" width="48" height="48" />Skip Current Scene</div></Button>
+                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("Server: IncreaseLyricOffset",250)} disabled={currentScene==='video_player'}><Icon icon="ic:round-plus" width="48" height="48" /><br/>Lyrics Offset</Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 6</Button>  
                 </div>
             </div>

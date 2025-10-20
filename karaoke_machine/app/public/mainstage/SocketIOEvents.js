@@ -1,6 +1,6 @@
 import { saveSessionVariables } from "../shared/sessionVariableUtils.js";
 import { DEBUG_MODE } from "../shared/settings.js";
-import { SpotifyPlayer } from "./utilites/SpotifyPlayer.js";
+import { SpotifyPlayer } from "./utilities/SpotifyPlayer.js";
 
 export function setupSocketEvents(socket) {
 

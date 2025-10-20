@@ -24,7 +24,7 @@ export class Error_Module {
 
         this.drawScreen(ctx, this.opacity);
 
-        if (this.opacity >= 1) this.sceneComplete = true;
+        //if (this.opacity >= 1) this.sceneComplete = true;
     }
 
     drawScreen(ctx, alpha) {

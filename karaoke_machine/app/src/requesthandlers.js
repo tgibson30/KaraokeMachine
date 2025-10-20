@@ -1,7 +1,7 @@
 const config = require('./server_config.json');
 const StageManager = require('./stagemanager');
 const { fetchKaraokeTrack } = require('./trackmanager');
-const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, markTrackFailed, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists, sessionMasterExists, getSessionMasterId, getActiveSessionCount } = require('./SQL');
+const { startNewSession, checkSessionToken, assignClientId, checkClientId, retrieveSessionToken, getSpotifyWebToken, addTrack2KaraokeQueue, getKaraokeQueue, getSocketConnectionId, getStageClientId, cachedKaraokeTrackExists, sessionMasterExists, getSessionMasterId, getActiveSessionCount } = require('./SQL');
 const { fetchLyrics } = require('./lyricsmanager');
 const { broadcastToAllClients } = require('./socketUtils');
 const { getStageManager } = require('./utils/getStageManager');

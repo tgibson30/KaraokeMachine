@@ -24,7 +24,7 @@ if(DEV_MODE) {
 
 const { setupExpress } = require("./Express");
 const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
-const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, sessionMasterExists, saveUserData, getUserData, submitTriviaResponse, getOneTriviaResponse, getAllTriviaQuestionResponses, lockTriviaQuestion, getAllTriviaScores, cachedTrackExists, getKaraokeSessionStats, deleteUserData } = require("./SQL");
+const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, sessionMasterExists, saveUserData, getUserData, submitTriviaResponse, getOneTriviaResponse, getAllTriviaQuestionResponses, lockTriviaQuestion, getAllTriviaScores, cachedTrackExists, getKaraokeSessionStats, deleteUserData, getCurrentlyPlayingKaraokeTrack, setKaraokeTrackRequestFallbackOverrideFlag } = require("./SQL");
 const { refreshAuthorizationToken, fetchAllTracksFromPlaylist } = require("./Spotify");
 const StageManager = require("./stagemanager");
 
@@ -121,11 +121,6 @@ io.on("connection", (socket) => {
 		stageManager.overrideScene("startup");
 	})
 
-	// socket.on("GetKaraokeSessionStats", async (sessionToken, callback) => {
-	// 	const sessionStats = await getKaraokeSessionStats(sessionToken);
-	// 	callback(sessionStats);
-	// });
-
 	socket.on("SessionConfigInfo", async (req, callback) => {
 		const sessionConfigInfo = req?.payload;
 		if (req?.sessionToken === undefined || req?.clientId === undefined || sessionConfigInfo?.tokens === undefined || sessionConfigInfo?.playlistId === undefined) {
@@ -201,6 +196,15 @@ io.on("connection", (socket) => {
 		callback(userData);
 	});
 
+	socket.on("FallbackKaraokeSong", async (req) => {
+		const currentTrack = await getCurrentlyPlayingKaraokeTrack(req.sessionToken);
+		console.log(`Fallback request received from session '${req.sessionToken}' for track '${currentTrack.trackId}'`);
+		await markTrackFailed(currentTrack.trackId);
+		await setKaraokeTrackRequestFallbackOverrideFlag(currentTrack.trackId, req.sessionToken, currentTrack.clientId);
+		const stageSocketId = await getSocketConnectionId(await getStageClientId(req.sessionToken));
+		io.to(stageSocketId).emit("SkipScene");
+	})
+
 	socket.on("GetTrackSuggestion", async (sessionToken, callback) => {
 		const karaokeQueue = await getKaraokeQueue(sessionToken);
 		const tracksIdsToExlude = karaokeQueue.map((reqItem) => reqItem.trackId) // don't reccomend songs that are already on the Karaoke Queue!
@@ -219,6 +223,17 @@ io.on("connection", (socket) => {
 
 	socket.on("Broadcast", async (req) => {
 		await broadcastToAllClients(req.sessionToken, req.message, req.payload);
+	});
+	
+	socket.on("ErrorSignal", async (req) => {
+		const isValidSessionToken = await checkSessionToken(req.sessionToken);
+		if (!isValidSessionToken) return;
+
+		console.log(`Error signal received from session ${req.sessionToken}! Ending session.`);
+		broadcastToAllClients(req.sessionToken, "ErrorSignal", req.payload);
+		updateSessionStatus("error", req.sessionToken);
+		removeStageManager(req.sessionToken);
+		clearWebTokenRefreshInterval(req.sessionToken);
 	});
 
 	socket.on("SubmitTriviaResponse", async (req) => {
@@ -276,12 +291,16 @@ async function setupStageManagers() {
 
 function removeStageManager(sessionToken) {
 	const index = global.stageManagers.findIndex(stageManager => stageManager.sessionToken === sessionToken);
+	if (index < 0) return;
+
 	global.stageManagers.splice(index, 1);
 	console.log(`Stage manager for ${sessionToken} deinstantiated.`);
 }
 
 function clearWebTokenRefreshInterval(sessionToken) {
 	const index = global.activeTokenRefreshIntervals.findIndex(interval => interval.sessionToken === sessionToken);
+	if (index < 0) return;
+
 	const intervalId = global.activeTokenRefreshIntervals[index].intervalId;
 	clearInterval(intervalId);
 	global.activeTokenRefreshIntervals.splice(index, 1);
@@ -289,6 +308,7 @@ function clearWebTokenRefreshInterval(sessionToken) {
 }
 
 async function initializeActiveTokenRefreshIntervals() {
+	console.log("Rebuilding active token refresh intervals...");
 	global.activeTokenRefreshIntervals = [];
 
 	const activeSessions = (await getActiveSessions()).map(session => session.sessionToken);
@@ -306,6 +326,7 @@ async function initializeActiveTokenRefreshIntervals() {
 				}, refreshTimeInterval);
 
 				global.activeTokenRefreshIntervals.push({sessionToken: sessionToken, intervalId: intervalId});
+				console.log(`Token refresh interval set for session '${sessionToken}'`);
 			}
 
 		} catch (errMsg) {
