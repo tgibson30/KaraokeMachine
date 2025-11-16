@@ -91,8 +91,9 @@ export class SpotifyPlayer {
             })
             if (res.status === 204) {
                 if (DEBUG_MODE) console.log("SpotifyPlayer: Playback started. Track ID: " + trackId);
-                await asyncDelay(500);
+                //await asyncDelay(500);
                 await this.updatePlayerStatus();
+                //this.updatePlayerStatus();
                 resolve();
             } else if (DEBUG_MODE) {
                 const err = await res.json();

@@ -1,14 +1,15 @@
-const Docker = require('dockerode');
-const { getSpotifyWebToken, cachedLyricsExists, markTrackLyricsReady } = require('./SQL');
-const { fetchSpotifyMetadata, getArtistsFromMetadata, getTrackNameFromMetadata, getTrackIdFromMetadata } = require('./Spotify.js');
-const { findFile, moveFile, deleteFile } = require('./fileUtils');
-const { sendOpenAIRequest } = require('./OpenAI');
+import Dockerode from 'dockerode';
+import { getSpotifyWebToken, cachedLyricsExists, markTrackLyricsReady } from './SQL.js';
+import { fetchSpotifyMetadata, getArtistsFromMetadata, getTrackNameFromMetadata, getTrackIdFromMetadata } from './Spotify.js';
+import { findFile, moveFile, deleteFile } from './fileUtils.js';
+import { sendOpenAIRequest } from './OpenAI.js';
+import fs from 'node:fs/promises';
 
 const tracksStagingDirectory = '/app/tracks/staging';
 const localLyricsDirectory = '/app/lyrics';
 const globalLyricsDirectory = `${process.env.GLOBAL_ROOT_DIRECTORY}/lyrics`;
 
-const docker = new Docker();
+const docker = new Dockerode();
 const dockerImage = 'syncedlyrics';
 const dockerFileName = 'syncedlyrics.Dockerfile'
 const dockerConfig = {
@@ -19,30 +20,35 @@ const dockerConfig = {
         }
     };
 
-async function buildDockerImage() {
+export async function setupLyricsManager() {
     const images = await docker.listImages();
     const imageExists = images.some(image => image.RepoTags.some(tag => tag.includes(dockerImage)));
     if (!imageExists) {
-        console.log(`Building Docker image '${dockerImage}'...`);
-        docker.buildImage({
+        try {
+            console.log(`Building Docker image '${dockerImage}'...`);
+            let stream = await docker.buildImage({
             context: '/app/src',
             src: [dockerFileName]
-        }, {
-            dockerfile: dockerFileName,
-            t: dockerImage+':latest',
-        }, (err, response) => {
-            if (err) {
-                console.error(`Could not build image '${dockerImage}':`, err);
-            } else {
-                console.log(`'${dockerImage}'image built!`);
-            }
-        });
+            }, {
+                dockerfile: dockerFileName,
+                t: dockerImage+':latest',
+            });
+            await new Promise((resolve, reject) => {
+                docker.modem.followProgress(stream,
+                    (err, res) => err?reject(err):resolve(res),
+                    //(event) => console.log(event)
+                );
+            });
+            console.log(`${dockerImage} image successfully built!`);
+        } catch (err) {
+            console.error(`Error building image ${dockerImage}:`, err);
+        }
     } else {
         console.log(`Docker image '${dockerImage}' already built!`);
     }
 }
 
-async function fetchLyrics(trackId, sessionToken) {
+export async function fetchLyrics(trackId, sessionToken) {
     return new Promise(async (resolve, reject) => {
         let lyricsFilePath;
 
@@ -94,7 +100,6 @@ async function fetchLyrics(trackId, sessionToken) {
                     } catch (error) {
                         reject(`ERROR: Unable to validate lyrics for track (trackId: ${trackId})`, error);
                     }
-
                     console.log("Valdiation score:", lyricsScore?.score, "Result:", (lyricsScore?.score >= passingScore)?"PASS":"FAIL", "Explanation:", lyricsScore?.explanation);
                     if (lyricsScore?.score >= passingScore) {
                         await markTrackLyricsReady(trackId);
@@ -153,21 +158,14 @@ async function downloadLyrics(trackMetadata) {
 async function validateLyrics(trackMetadata, filePath) {
     const trackName = getTrackNameFromMetadata(trackMetadata);
     const artist = getArtistsFromMetadata(trackMetadata);
-
     const lyrics = await getLyrics(filePath);
-
-    const prompt = await generateLyricsValidationPrompt(trackName, artist, lyrics);
+    const prompt = generateLyricsValidationPrompt(trackName, artist, lyrics);
     const results = await sendOpenAIRequest(prompt);
-
     const jsonResult = JSON.parse(results.replace('```json', '').replace('```', ''));
-
-    //return jsonResult?.score;
     return jsonResult;
-
 }
 
 async function getLyrics(filePath) {
-    const fs = require('node:fs/promises');
     try {
         return await fs.readFile(filePath, { encoding: 'utf8' });
       } catch (err) {
@@ -175,7 +173,7 @@ async function getLyrics(filePath) {
       }
 }
 
-async function generateLyricsValidationPrompt(trackName, artist, lyrics) {
+function generateLyricsValidationPrompt(trackName, artist, lyrics) {
     return `
     ************** INSTRUCTIONS ******************
     You are a helpful assistant designed to evaluate the accuracy of lyrics.
@@ -200,55 +198,12 @@ async function generateLyricsValidationPrompt(trackName, artist, lyrics) {
     LYRICS:
     ${lyrics}
     `
-
-    // return `
-    // You are a helpful assistant designed to validate the accuracy of lyrics.
-    // You will also be provided a song title and the artist (or artists). You will also be provided the lyrics that I think belong to that song.
-    
-    // Your task is to evaluate the accuracy of the provided lyrics to the official lyrics as publicly available on the internet.
-    
-    // In your response, provide an accuracy score where 0 means the provided lyrics are completely different from the official lyrics, and 100 means the provided lyrics are a perfect match.
-    
-    // Also, explain why you gave the score you did.
-
-    // SONG: ${trackName}
-    // ARTIST: ${artist}
-    // LYRICS:
-    // ${lyrics}
-    // `
-
-    // return `
-    // You are a helpful assistant designed to evaluate the accuracy of lyrics.
-    // You will be provided a song title and the artist (or artists). You will also be provided the lyrics that I think belong to that song.
-    
-    // Your task is to evaluate the accuracy of the provided lyrics to the official lyrics as publicly available on the internet.
-    
-    // Calculate an accuracy score ranging from 0 to 100 where 0 means the provided lyrics are completely different from the official lyrics, and 100 means the provided lyrics are a perfect match.
-
-    // Missing lyrics should count against the overall score.
-
-    // **Return only a JSON object** with the following one property:
-
-    // - "score": an integer ranging from 0 to 100 indicating how closely the provided lyrics match the offical lyrics.
-
-    // This JSON property must always be present.
-
-    // Do not include any additional text or explanations outside the JSON object.
-
-    // SONG: ${trackName}
-    // ARTIST: ${artist}
-    // LYRICS: ${lyrics}
-    // `
 }
 
-async function getCachedLyricsPath(trackId) {
+export async function getCachedLyricsPath(trackId) {
     return `${localLyricsDirectory}/${trackId}.lrc`;
 }
 
-async function getStagingLyricsPath(trackId) {
+export async function getStagingLyricsPath(trackId) {
     return `${tracksStagingDirectory}/${trackId}.lrc`;
 }
-
-module.exports = { fetchLyrics, getCachedLyricsPath, getStagingLyricsPath }
-
-buildDockerImage();

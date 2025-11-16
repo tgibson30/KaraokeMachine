@@ -33,6 +33,12 @@ async function assignClientId(clientType, sessionToken) {
 	return rows[0].ClientId;
 }
 
+async function updateClientConnectionStatus(clientId, status) {
+	const querystr = "CALL UpdateClientConnectionStatus('" + clientId + "','" + status + "');";
+	const [rows] = await sql.execute(querystr);
+}
+
+
 async function checkClientId(clientId) {
 	const querystr = `SELECT IsValidClientId('${clientId}') AS IsValid;`;
 	const [rows] = await sql.execute(querystr);
@@ -59,6 +65,11 @@ async function getSpotifyWebToken(sessionToken) {
 
 async function setSpotifyRefreshToken(sessionToken, webToken) {
 	const querystr = `CALL SetSpotifyRefreshToken('${sessionToken}','${webToken}');`;
+	await sql.execute(querystr);
+}
+
+async function clearSpotifyTokens(sessionToken) {
+	const querystr = `CALL ClearSpotifyTokens('${sessionToken}');`;
 	await sql.execute(querystr);
 }
 
@@ -275,6 +286,19 @@ async function getStageClientId(sessionToken) {
 	return rows[0]["clientId"];
 }
 
+async function getClientIdFromSocketId(socketId) {
+	querystr = `SELECT GetClientIdFromSocketId('${socketId}') AS clientId;`;
+	const [rows] = await sql.execute(querystr);
+	return rows[0]["clientId"];
+}
+
+async function isStageClientId(clientId) {
+	querystr = `SELECT IsStageClientId('${clientId}') AS isStageClientId;`;
+	const [rows] = await sql.execute(querystr);
+	if (rows[0].isStageClientId === "true") return true;
+	else return false;
+}
+
 async function getSocketConnectionId(clientId) {
 	querystr = `SELECT SocketConnectionId AS socketId FROM Clients WHERE ClientId = '${clientId}';`;
 	const [rows] = await sql.execute(querystr);
@@ -284,6 +308,12 @@ async function getSocketConnectionId(clientId) {
 async function saveSocketConnectionId(clientId, socketId) {
 	querystr = `CALL SaveSocketConnectionId('${clientId}','${socketId}');`;
 	await sql.execute(querystr);
+}
+
+async function getSessionTokenFromClientId(clientId) {
+	querystr = `SELECT GetSessionTokenFromClientId('${clientId}') AS sessionToken;`;
+	const [rows] = await sql.execute(querystr);
+	return rows[0]["sessionToken"];
 }
 
 async function getAllSocketConnectionIdsForSession(sessionToken) {
@@ -407,9 +437,11 @@ module.exports = {
     startNewSession,
     checkSessionToken,
     assignClientId,
+	updateClientConnectionStatus,
     checkClientId,
     retrieveSessionToken,
     setSpotifyWebToken,
+	clearSpotifyTokens,
 	setSpotifyRefreshToken,
     getSpotifyWebToken,
 	getSpotifyRefreshToken,
@@ -436,7 +468,10 @@ module.exports = {
 	setKaraokeTrackRequestFallbackOverrideFlag,
 	getSocketConnectionId,
 	saveSocketConnectionId,
+	getSessionTokenFromClientId,
 	getStageClientId,
+	getClientIdFromSocketId,
+	isStageClientId,
 	getAllSocketConnectionIdsForSession,
 	getSessionBasePlaylist,
 	saveSessionBasePlaylist,

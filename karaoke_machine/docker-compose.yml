@@ -8,6 +8,7 @@ services:
     volumes:
       - ./app/tracks:/app/tracks
       - ./app/lyrics:/app/lyrics
+      - ./app/images:/app/images
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - GLOBAL_ROOT_DIRECTORY=${PWD}/app

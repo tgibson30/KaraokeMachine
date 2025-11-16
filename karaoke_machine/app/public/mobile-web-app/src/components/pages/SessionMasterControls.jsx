@@ -70,7 +70,7 @@ export default function SessionMasterControls() {
                 <div style={columnStyle}>
                 <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("SkipScene")} disabled={['startup', 'lobby', 'info_screen', 'discover_new_music'].includes(currentScene)}><div style={buttonContainerStyle}><Icon icon="bi:skip-end-fill" width="48" height="48" />Skip Current Scene</div></Button>
                     <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => server.sendRequest("Server: IncreaseLyricOffset",250)} disabled={currentScene==='video_player'}><Icon icon="ic:round-plus" width="48" height="48" /><br/>Lyrics Offset</Button>
-                    <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 6</Button>  
+                    {/* <Button className="btn-primary" size="lg" style={buttonStyle} onClick={() => {}} >Button 6</Button>   */}
                 </div>
             </div>
         </div>

@@ -259,13 +259,19 @@ export class Lobby_Module {
         this.name = (userData.name.length > 6)?userData.name.slice(0,6)+"...":userData.name;
         this.initials = userData.name.indexOf(" ") > -1?userData.name.charAt(0).toUpperCase() + userData.name.charAt(userData.name.indexOf(" ") + 1).toUpperCase():userData.name.charAt(0).toUpperCase();
         this.iconColor = userData.iconColor;
-        this.ringColor = config.secondary_color;
+        this.ringColor = userData.iconColor;
+        this.image = undefined;
         this.x = 30 + (this.userPos-1)*170;
         this.tx = this.x;
         this.y = 0;
         this.target_radius = 50;
         this.time = 0;
         this.bouncefactor = 0.75;
+
+        if (userData.imageSrc) {
+            this.image = new Image();
+            this.image.src = userData.imageSrc;
+        }
     }
 
     update(ctx,delta,opacity,font) {
@@ -289,18 +295,26 @@ export class Lobby_Module {
         ctx.arc(0,0,this.target_radius+3, 0, 2*Math.PI, false);
         ctx.fill();
         ctx.closePath();
+        
+        let textWidth;
 
-        ctx.fillStyle = this.iconColor;
-        ctx.beginPath();
-        ctx.arc(0,0,this.target_radius, 0, 2*Math.PI, false);
-        ctx.fill();
-        ctx.closePath();
+        if (this.image) {
+            const imageSize = this.target_radius*1.9;
+            ctx.drawImage(this.image, -imageSize/2, -imageSize/2, imageSize, imageSize);
+        } else { 
+            ctx.fillStyle = this.iconColor;
+            ctx.beginPath();
+            ctx.arc(0,0,this.target_radius, 0, 2*Math.PI, false);
+            ctx.fill();
+            ctx.closePath();
+
+            ctx.fillStyle = "#FFFFFF";
+            ctx.font = "3.5rem " + font;
+            textWidth = ctx.measureText(this.initials).width;
+            ctx.fillText(this.initials, -textWidth/2, 20);
+        }
 
         ctx.fillStyle = "#FFFFFF";
-        ctx.font = "3.5rem " + font;
-        let textWidth = ctx.measureText(this.initials).width;
-        ctx.fillText(this.initials, -textWidth/2, 20);
-
         ctx.font = "2rem " + font;
         textWidth = ctx.measureText(this.name).width;
         ctx.fillText(this.name, -textWidth/2, 90);

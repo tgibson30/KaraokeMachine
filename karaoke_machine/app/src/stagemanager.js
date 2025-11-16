@@ -116,6 +116,11 @@ class StageManager {
                 this.currentSceneParams = {};
             break;
 
+            case 'end_of_session':
+                //this.currentScene = 'video_player';
+                this.currentSceneParams = {};
+            break;
+
             case 'error':
                 this.currentScene = 'error';
                 this.errMsg?this.errMsg:'Internal server error';
@@ -213,6 +218,11 @@ class StageManager {
     overrideScene(sceneName) {
         this.currentScene = sceneName;
         if (sceneName === 'startup') initialize();
+    }
+
+    endSession() {
+        this.currentScene = 'end_of_session';
+        return this.sceneSelector();
     }
 
     signalError(errMsg) {

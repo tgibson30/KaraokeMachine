@@ -1,4 +1,4 @@
-import { FONT } from "../../shared/settings.js";
+import { BACKGROUND_COLOR, FONT } from "../../shared/settings.js";
 import { generateUserIcons } from "../utilities/UserIcon.js";
 
 // required trackInfo proerties: title, artist, albumArt (Image object)
@@ -46,7 +46,6 @@ export class ScoreScreen {
 
         this.drawHeader();
         this.drawGraphAxis();
-        this.drawUserIcons();
         this.drawPlayerScores();
 
         ctx.restore();
@@ -78,7 +77,7 @@ export class ScoreScreen {
         ctx.save();
 
         const u = this.easeInOutFunc(this.barPhase);
-        const axisWidth = ctx.canvas.width/1.5;
+        const axisWidth = ctx.canvas.width/1.25;
 
         const pos = {x: -(u*axisWidth/2), y: this.axisYPos}
 
@@ -108,11 +107,14 @@ export class ScoreScreen {
     drawPlayerScores() {
         const ctx = this.ctx;
         ctx.save();
-        ctx.fillStyle = 'rgb(255, 255, 255)';
+        //ctx.fillStyle = 'rgb(255, 255, 255)';
         ctx.translate(-this.iconGroupingWidth/2 - this.spacing + 10, 0);
 
         const u = this.easeInOutFunc(this.barPhase);
         const w = this.easeInOutFunc(this.correctAnswerPhase);
+        const baseBarColor = '#d3d3d3';
+
+        let index = 0;
 
         for (const userScore of this.userScores) {
             let barHeight;
@@ -121,7 +123,8 @@ export class ScoreScreen {
             if (userScore.answeredCorrectly && this.barPhase < 1) {
                 barHeight = Math.max(0,this.unitHeight * (userScore.score-1) * u);
 
-                ctx.fillStyle = 'rgb(255, 255, 255)';
+                //ctx.fillStyle = 'rgb(255, 255, 255)';
+                ctx.fillStyle = baseBarColor;
                 ctx.fillRect(0, this.axisYPos, this.barWidth, -barHeight * 0.95); // draw smaller bar so bottom edges of bar are square
                 ctx.beginPath();
                 ctx.roundRect(0, this.axisYPos, this.barWidth, -barHeight, 20);
@@ -148,7 +151,8 @@ export class ScoreScreen {
                 }
 
                 // then draw rest of the bar
-                ctx.fillStyle = 'rgb(255, 255, 255)';
+                //ctx.fillStyle = 'rgb(255, 255, 255)';
+                ctx.fillStyle = baseBarColor;
                 ctx.fillRect(0, this.axisYPos, this.barWidth, -barHeight * 0.95); // draw smaller bar so bottom edges of bar are square
                 ctx.beginPath();
                 ctx.roundRect(0, this.axisYPos, this.barWidth, -barHeight, 20);
@@ -157,7 +161,8 @@ export class ScoreScreen {
 
             } else {
                 barHeight = this.unitHeight * userScore.score * u;
-                ctx.fillStyle = 'rgb(255, 255, 255)';
+                //ctx.fillStyle = 'rgb(255, 255, 255)';
+                ctx.fillStyle = baseBarColor;
                 ctx.fillRect(0, this.axisYPos, this.barWidth, -barHeight * 0.95); // draw smaller bar so bottom edges of bar are square
                 ctx.beginPath();
                 ctx.roundRect(0, this.axisYPos, this.barWidth, -barHeight, 20);
@@ -167,14 +172,22 @@ export class ScoreScreen {
 
             // Draw score text
             ctx.save();
-            ctx.translate(this.barWidth/2, this.axisYPos - barHeight - addedHeight - 12);
+            ctx.translate(this.barWidth/2, this.axisYPos - barHeight - addedHeight - 50);
+            const userIcon = this.userIcons[index];
+            try {
+            userIcon.iconObj.drawIcon(this.barPhase);
+            } catch {}
+
+            ctx.translate(0, 110);
             ctx.font = "3rem " + this.font;
             const displayScore = Math.round((barHeight + addedHeight)/this.unitHeight);
             const textWidth = ctx.measureText(displayScore).width;
+            ctx.fillStyle = BACKGROUND_COLOR;
             ctx.fillText(displayScore,-textWidth/2, 0);
             ctx.restore();
 
             ctx.translate(this.iconGroupingWidth/(this.userIcons.length-1), 0);
+            index++;
         }
 
         ctx.restore();

@@ -98,7 +98,7 @@ export default function LiveKaraokeLyrics() {
         position: 'fixed',
         bottom: 80,
         right: 20,
-        iconPostion: {left: '54%', right: '46%'}
+        iconPostion: {top: '87.5%',  bottom: '12.5%', left: '90.25%', right: '9.75%'}
     }
 
     return <>

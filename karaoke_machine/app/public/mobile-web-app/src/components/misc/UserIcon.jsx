@@ -5,6 +5,7 @@ export default function UserIcon(params) {
     const iconSize = params?.size?params.size:20;
     const name = params.userData.name;
     const iconColor = params.userData?.iconColor?params.userData.iconColor :config.tertiary_color;
+    const imageSrc = params.userData.imageSrc;
 
     const canvasRef = useRef(null)
 
@@ -31,24 +32,36 @@ export default function UserIcon(params) {
         ctx.save();
         ctx.translate(iconSize/2, iconSize/2);
 
+        // draw the ring
         ctx.beginPath();
         ctx.arc(0, 0, (iconSize/2)-3, 0, 2*Math.PI, false);
         ctx.fillStyle = iconColor;
         ctx.closePath();
         ctx.fill();
 
-        let userInitials;
-        if (name.indexOf(" ") > -1) userInitials = name.charAt(0).toUpperCase() + name.charAt(name.indexOf(" ") + 1).toUpperCase();
-        else userInitials = name.charAt(0).toUpperCase();
+        if (imageSrc) {
+            const userImage = new Image();
+            userImage.src = imageSrc;
+    
+            userImage.onload = function () {
+                const imageSize = iconSize*0.8;
+                ctx.drawImage(userImage, -imageSize/2, -imageSize/2, imageSize, imageSize);
 
-        ctx.fillStyle = 'white';
-        const match = /(?<value>\d+\.?\d*)/;
-        ctx.font = ctx.font.replace(match, iconSize/2);
-        const textMetrics = ctx.measureText(userInitials);
-        const textWidth = textMetrics.width;
-        const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
-        ctx.fillText(userInitials, -textWidth/2, 2+textHeight/4);
-        ctx.restore();
+            }
+        } else {
+            let userInitials;
+            if (name.indexOf(" ") > -1) userInitials = name.charAt(0).toUpperCase() + name.charAt(name.indexOf(" ") + 1).toUpperCase();
+            else userInitials = name.charAt(0).toUpperCase();
+    
+            ctx.fillStyle = 'white';
+            const match = /(?<value>\d+\.?\d*)/;
+            ctx.font = ctx.font.replace(match, iconSize/2);
+            const textMetrics = ctx.measureText(userInitials);
+            const textWidth = textMetrics.width;
+            const textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
+            ctx.fillText(userInitials, -textWidth/2, 2+textHeight/4);
+            ctx.restore();
+        }
     },[])
 
     return <div style={iconStyle}>

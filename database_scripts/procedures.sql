@@ -136,11 +136,10 @@ DROP PROCEDURE IF EXISTS AddClientId;
 CREATE PROCEDURE AddClientId(_clientId varchar(20), _clientType varchar(20), _sessionToken varchar(4))
 DETERMINISTIC
 BEGIN
-   INSERT INTO Clients (ClientId, ClientType, SessionKey, StartTime, Status) VALUES
+   INSERT INTO Clients (ClientId, ClientType, SessionKey, Status) VALUES
    (_clientId,
    _clientType,
    (SELECT sessionKey FROM Sessions WHERE SessionToken = _sessionToken LIMIT 1),
-   NOW(),
    'Connected');
 END;
 
@@ -149,6 +148,18 @@ CREATE PROCEDURE RemoveClientId(_clientId varchar(20))
 DETERMINISTIC
 BEGIN
    DELETE FROM Clients WHERE (ClientId = _clientId and ClientKey > 0);
+END;
+
+DROP PROCEDURE IF EXISTS UpdateClientConnectionStatus;
+CREATE PROCEDURE UpdateClientConnectionStatus(_clientId varchar(20), _status varchar(20))
+DETERMINISTIC
+BEGIN
+   DECLARE _clientKey int;
+   SELECT ClientKey INTO _clientKey FROM Clients WHERE ClientId = _clientId;
+
+   UPDATE Clients
+   SET Status = _status
+   WHERE ClientKey = _clientKey;
 END;
 
 DROP PROCEDURE IF EXISTS SetSpotifyWebToken;
@@ -191,6 +202,18 @@ BEGIN
    SELECT SpotifyRefreshToken INTO _refreshToken FROM Sessions WHERE SessionToken = _sessionToken;
 
    RETURN _refreshToken;
+END;
+
+DROP PROCEDURE IF EXISTS ClearSpotifyTokens;
+CREATE PROCEDURE ClearSpotifyTokens(_sessionToken varchar(4))
+DETERMINISTIC
+BEGIN
+   IF (BINARY SessionExists(_sessionToken) = BINARY 'true') THEN
+      UPDATE Sessions
+      SET SpotifyWebToken = NULL,
+      SpotifyRefreshToken = NULL
+      WHERE (SessionToken = _sessionToken);
+   END IF;
 END;
 
 DROP PROCEDURE IF EXISTS AddTrack2TrackCache;
@@ -549,6 +572,41 @@ BEGIN
    RETURN _clientId;
 END;
 
+DROP FUNCTION IF EXISTS GetSessionTokenFromClientId;
+CREATE FUNCTION GetSessionTokenFromClientId(_clientId varchar(20)) RETURNS varchar(4)
+DETERMINISTIC
+BEGIN
+   DECLARE _sessionKey int;
+   DECLARE _sessionToken varchar(4);
+
+   SELECT SessionKey INTO _sessionKey FROM Clients WHERE ClientId = _clientId;
+   SELECT SessionToken INTO _sessionToken FROM Sessions WHERE SessionKey = _sessionKey;
+
+   RETURN _sessionToken;
+END;
+
+DROP FUNCTION IF EXISTS GetClientIdFromSocketId;
+CREATE FUNCTION GetClientIdFromSocketId(_socketId varchar(20)) RETURNS varchar(20)
+DETERMINISTIC
+BEGIN
+   DECLARE _clientId varchar(20);
+
+   SELECT ClientId INTO _clientId FROM Clients WHERE SocketConnectionId = _socketId;
+
+   RETURN _clientId;
+END;
+
+DROP FUNCTION IF EXISTS IsStageClientId;
+CREATE FUNCTION IsStageClientId(_clientId varchar(20)) RETURNS varchar(5)
+DETERMINISTIC
+BEGIN
+   IF EXISTS (SELECT 1 FROM Clients WHERE ClientId = _clientId AND ClientType = 'display') THEN
+      RETURN 'true';
+   ELSE
+      RETURN 'false';
+   END IF;
+END;
+
 DROP PROCEDURE IF EXISTS SetSessionBasePlaylist;
 CREATE PROCEDURE SetSessionBasePlaylist(_playlistId varchar(100), _sessionToken varchar(4))
 DETERMINISTIC
@@ -571,6 +629,12 @@ BEGIN
    UPDATE Sessions
    SET Status = _status
    WHERE SessionKey = _sessionKey;
+
+   IF (BINARY _status = BINARY 'ended') THEN
+      UPDATE Sessions
+      SET EndTime = NOW()
+      WHERE SessionKey = _sessionKey;
+   END IF;
 END;
 
 -- DROP FUNCTION IF EXISTS GetRequestingSessions;

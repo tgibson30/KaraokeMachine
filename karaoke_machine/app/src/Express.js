@@ -1,4 +1,5 @@
 const express = require('express');
+const bodyParser = require('body-parser')
 const app = express();
 const fs = require('fs');
 const config = require('./server_config.json');
@@ -10,6 +11,8 @@ const { broadcastToAllClients } = require('./socketUtils');
 
 function setupExpress() {
 	app.use(express.static('/app/public'));
+	app.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }))
+	app.use(bodyParser.json({ limit: '10mb' }))
 
 	app.use((req, res, next) => {
 		if (config.dev_mode) res.header('Access-Control-Allow-Origin', '*'); // Allow requests from any origin
@@ -150,6 +153,29 @@ function setupExpress() {
 
 	app.use('/KaraokeMachine/internal/healthcheck', async (req, res) => {
 		res.sendStatus(200);
+	});
+
+	app.post('/KaraokeMachine/internal/userImage/:clientId', async (req, res) => {
+		const clientId = req.params.clientId;
+		console.log("User image received from clientId:", clientId);
+
+		try {
+			const base64Image = req.body.image.split(';base64,').pop(); 
+			//const imageBuffer = Buffer.from(base64Image, "base64");
+
+			fs.writeFileSync(`/app/images/${clientId}.png`, base64Image, { encoding: 'base64' });
+			res.status(200).send({
+				msg:'Image saved successfully',
+				src: `app/images/${clientId}.png`
+			});
+		} catch (error){
+			res.status(500).send({msg:`There was an error saving the image: ${error}`});
+		}
+	});
+
+	app.use('/app/images/:file', (req, res) => {
+		const file = req.params.file;
+		res.sendFile(`/app/images/${file}`);
 	});
 
 	app.use('/KaraokeMachine/old', (req, res) => {

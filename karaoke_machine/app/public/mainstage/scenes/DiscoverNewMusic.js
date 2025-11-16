@@ -67,10 +67,10 @@ export class DiscoverNewMusic_Module {
             };
             this.trackInfo.albumArt.src = trackResp.album.images[0].url;
             const startPos = Math.floor(this.trackInfo.duration*0.25);
-            AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:3500});
+            AUDIO_MANAGER.setTrack(this.trackId, "WEB_PLAYER", {startPos: startPos, fadeTime:0});
         }
 
-        if (AUDIO_MANAGER.ready) this.ready = true;
+        if (AUDIO_MANAGER.ready && AUDIO_MANAGER.volume >= 0.25) this.ready = true;
 
         if (!USER_INTERACTION_SET) {
             ctx.save();
@@ -105,7 +105,8 @@ export class DiscoverNewMusic_Module {
 
         ctx.fillStyle = "rgba(255, 255, 255, " + alpha + ")"; 
         ctx.font = "6rem " + this.font;
-        const text = "Discover New Music";
+        //const text = "Discover New Music";
+        const text = "Reconnect With Your Music";
         const textWidth = ctx.measureText(text).width;
         ctx.fillText(text, -textWidth/2, -600);
 

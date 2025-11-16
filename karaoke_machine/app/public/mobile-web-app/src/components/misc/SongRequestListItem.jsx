@@ -134,7 +134,8 @@ export default function SongRequestListItem(params) {
             (res) => {
                 setUserData({
                     name: res?.name?res.name:'Unknown',
-                    iconColor: res?.iconColor?res.iconColor:'black'
+                    iconColor: res?.iconColor?res.iconColor:'black',
+                    imageSrc: res.imageSrc
                 });
             });
     },[]);

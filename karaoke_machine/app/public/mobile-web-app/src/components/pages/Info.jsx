@@ -40,7 +40,9 @@ export default function Info() {
     return <>
         <HeaderBar header={'Info'}/>
         <div style={parentStyle}>
-            <p style={{marginTop:65}}>Session Statistics</p>
+            <p style={{marginTop:65}}>Session Code</p>
+            <p style={{fontSize:32}}>{server.sessionToken}</p>
+            <p>Session Statistics</p>
             {sessionStats.length > 0?<Table striped bordered variant="dark" style={{width:'100%'}}>
                 <tbody>
                     {sessionStats.map(stat => <tr key={stat.metric}>
@@ -52,7 +54,9 @@ export default function Info() {
             }
             <div style={footerStyle}>
                 <p>Made with ❤️ in Wisconsin</p>
+                <p>Dedicated to my friends and family 🌽</p>
             </div>
+            <div onClick={() => {window.open("https://github.com/tgibson30", "_blank");}}><Icon style={{color: 'white'}} icon="mdi:github" width="46" height="46" /></div>
         </div>
     </>
 }

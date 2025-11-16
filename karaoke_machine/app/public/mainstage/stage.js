@@ -21,12 +21,25 @@ function handleWindowResize() {
     const displayHeight = window.innerHeight;
     canvas.style.width = displayWidth + 'px';
     canvas.style.height = displayHeight + 'px';
-    const scale = 2;
+    const pixelCount = displayWidth*displayHeight
+    const scale = 1.5
     canvas.width = displayWidth * scale;
     canvas.height = displayHeight * scale;
 }
 handleWindowResize();
 window.addEventListener("resize", handleWindowResize);
+
+// canvas set up 
+function handleWindowClose(event) {
+    // let response = window.confirm("Are you sure you want to leave the page? This will end the session.");
+    // if (response) console.log("I will close the page");
+    // else console.log("I won't close the page");
+
+    event.preventDefault();
+    event.returnValue = true;
+}
+//window.addEventListener("click", handleWindowClose);
+window.addEventListener("beforeunload", handleWindowClose);
 
 let initializePending = true;
 let updateModuleFlag = false;
@@ -159,7 +172,11 @@ function signalError(errMsg) {
     stopRequest = true;
 
     document.getElementById("player").style.display = "none";
-    if (YOUTUBEIFRAMEPLAYER) YOUTUBEIFRAMEPLAYER.stopVideo();
+    if (YOUTUBEIFRAMEPLAYER) {
+        try {
+            YOUTUBEIFRAMEPLAYER.stopVideo();
+        } catch {}
+    }
 
     return errorScene;
 }

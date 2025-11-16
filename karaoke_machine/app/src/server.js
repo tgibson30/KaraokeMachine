@@ -1,5 +1,4 @@
 const config = require('./server_config.json');
-
 const fs = require('fs');
 const { app } = require("./Express");
 const https = require("https");
@@ -8,6 +7,17 @@ const server = https.createServer({
 	cert: fs.readFileSync(`./${config.cert_filename}`)
 }, app);
 const { Server } = require("socket.io");
+
+const { setupExpress } = require("./Express");
+const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
+const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, sessionMasterExists, saveUserData, getUserData, submitTriviaResponse, getOneTriviaResponse, getAllTriviaQuestionResponses, lockTriviaQuestion, getAllTriviaScores, cachedTrackExists, getKaraokeSessionStats, deleteUserData, getCurrentlyPlayingKaraokeTrack, setKaraokeTrackRequestFallbackOverrideFlag, getClientIdFromSocketId, isStageClientId, getSessionTokenFromClientId, clearSpotifyTokens, updateClientConnectionStatus } = require("./SQL");
+const { refreshAuthorizationToken, fetchAllTracksFromPlaylist } = require("./Spotify");
+const StageManager = require("./stagemanager");
+
+const { setupLyricsManager, fetchLyrics } = require('./lyricsmanager.js');
+const { broadcastToAllClients } = require('./socketUtils.js');
+const { setupTrackManager, fetchKaraokeTrack, karaokeizeTrack } = require('./trackmanager.js');
+const { getStageManager } = require('./utils/getStageManager.js');
 
 const DEV_MODE = process.env.DEV_MODE.toUpperCase().replaceAll('"','') === 'TRUE';
 let io
@@ -22,24 +32,27 @@ if(DEV_MODE) {
 	io = new Server(server);
 }
 
-const { setupExpress } = require("./Express");
-const { handleInitializeConnectionRequest, prepareServer, handleQueueKaraokeTrackRequest } = require("./requesthandlers.js");
-const { setSpotifyWebToken, setSpotifyRefreshToken, setSessionMaster, saveSocketConnectionId, getStageClientId, getSocketConnectionId, checkClientId, checkSessionToken, getActiveSessions, getSpotifyRefreshToken, updateSessionStatus, getSessionCurrentModule, getSessionModuleParams, getSessionBasePlaylist, getNextRequestedKaraokeTrack2Process, getKaraokeQueue, cachedKaraokeTrackExists, getRequestingSessions, markTrackFailed, advanceKaraokeTrackRequestStatus, sessionMasterExists, saveUserData, getUserData, submitTriviaResponse, getOneTriviaResponse, getAllTriviaQuestionResponses, lockTriviaQuestion, getAllTriviaScores, cachedTrackExists, getKaraokeSessionStats, deleteUserData, getCurrentlyPlayingKaraokeTrack, setKaraokeTrackRequestFallbackOverrideFlag } = require("./SQL");
-const { refreshAuthorizationToken, fetchAllTracksFromPlaylist } = require("./Spotify");
-const StageManager = require("./stagemanager");
+async function initialize() {
+	global.io = io;
+	global.disconnectedSessionCleanupTimeouts = [];
+	setupExpress();
+	await setupTrackManager();
+	await setupLyricsManager();
+	setupStageManagers();
+	initializeActiveTokenRefreshIntervals();
+	initializeKaraokeQueueProcessingIntervals();
 
-const { fetchLyrics } = require('./lyricsmanager.js');
-const { broadcastToAllClients } = require('./socketUtils.js');
-const { fetchKaraokeTrack, karaokeizeTrack } = require('./trackmanager.js');
-const { getStageManager } = require('./utils/getStageManager.js');
+	const response = await checkProcessingServerHealth();
+	if (response.healthy) "Audio processing server connection test: SUCCESSFUL"
+	else console.error("Audio processing server connection test: FAILED - Error Message:",response.errMsg)
 
-global.io = io;
-setupExpress();
-setupStageManagers();
-initializeActiveTokenRefreshIntervals();
-initializeKaraokeQueueProcessingIntervals();
+	server.listen(config.listening_port, () => {
+		console.log(`Karaoke server ready! Listening on port: ${config.listening_port}`);
+	});
+}
 
 //TODO: periodically check the health of the audio server, signal error to active sessions if status is
+//TODO: update client connection status
 
 io.on("connection", (socket) => {
 	console.log("A device has connected. Socked ID:", socket.id);
@@ -52,6 +65,8 @@ io.on("connection", (socket) => {
 		if (isValidClientId && isValidSessionToken) {		
 			await saveSocketConnectionId(clientId, socket.id);
 			console.log(`Credentials from socket (Socket ID: ${socket.id}) match existing client Id: ${clientId}. Socket ID updated!`);
+			updateClientConnectionStatus(clientId, 'connected');
+			if (await isStageClientId(clientId)) cancelDisconnectedSessionCleanupTimeout(sessionToken);
 		}
 	});
 	
@@ -233,7 +248,7 @@ io.on("connection", (socket) => {
 		broadcastToAllClients(req.sessionToken, "ErrorSignal", req.payload);
 		updateSessionStatus("error", req.sessionToken);
 		removeStageManager(req.sessionToken);
-		clearWebTokenRefreshInterval(req.sessionToken);
+		clearSpotifyTokens(req.sessionToken);
 	});
 
 	socket.on("SubmitTriviaResponse", async (req) => {
@@ -271,6 +286,25 @@ io.on("connection", (socket) => {
 		const sessionStats = await getKaraokeSessionStats(sessionToken);
 		callback(sessionStats);
 	});
+
+	socket.on("disconnect", async () => {
+		console.log("A device has disconntected from the server. Socked ID:", socket.id);
+		const clientId = await getClientIdFromSocketId(socket.id);
+		updateClientConnectionStatus(clientId, 'disconnected');
+
+		if (await isStageClientId(clientId)) {
+			const sessionToken = await getSessionTokenFromClientId(clientId);
+			console.log(`Stage client (clientId: ${clientId}) for session '${sessionToken}' was disconnected. Session is scheduled to be deactivated in 10 seconds if stage does not reconnect.`);
+	
+			const timeoutId = setTimeout(async () => {
+				await endSession(sessionToken);
+				const index = global.disconnectedSessionCleanupTimeouts.findIndex(timeout => timeout.sessionToken === sessionToken);
+				if (index >= 0) global.disconnectedSessionCleanupTimeouts.splice(index, 1);
+			}, 10000);
+	
+			global.disconnectedSessionCleanupTimeouts.push({sessionToken: sessionToken, timeoutId: timeoutId});
+		}
+	});
 });
 
 async function setupStageManagers() {
@@ -307,6 +341,16 @@ function clearWebTokenRefreshInterval(sessionToken) {
 	console.log(`Web token refresh interval for ${sessionToken} cleared.`);
 }
 
+function cancelDisconnectedSessionCleanupTimeout(sessionToken) {
+	const index = global.disconnectedSessionCleanupTimeouts.findIndex(timeout => timeout.sessionToken === sessionToken);
+	if (index < 0) return;
+	
+	const timeoutId = global.disconnectedSessionCleanupTimeouts[index].timeoutId;
+	clearTimeout(timeoutId);
+	global.disconnectedSessionCleanupTimeouts.splice(index, 1);
+	console.log(`Disconnected session cleanup for ${sessionToken} has been canceled.`);
+}
+
 async function initializeActiveTokenRefreshIntervals() {
 	console.log("Rebuilding active token refresh intervals...");
 	global.activeTokenRefreshIntervals = [];
@@ -339,16 +383,29 @@ async function handlefailedRefresh(sessionToken, errMsg) {
 	console.log(`Signaling server error to session ${sessionToken}. Error:`, errMsg);
 	const stageManager = getStageManager(sessionToken);
 	const res = await stageManager.signalError(errMsg);
-
 	const stageSocketId = await getSocketConnectionId(await getStageClientId(sessionToken));
 	io.to(stageSocketId).emit("SceneResponse", res);
 	updateSessionStatus("error", sessionToken);
-
 	removeStageManager(sessionToken);
 	clearWebTokenRefreshInterval(sessionToken);
+	clearSpotifyTokens(sessionToken);
+}
+
+async function endSession(sessionToken) {
+	console.log(`Signaling end of session for sessionToken '${sessionToken}'.`);
+	const stageManager = getStageManager(sessionToken);
+	if (!stageManager) return;
+
+	const res = await stageManager.endSession();
+	broadcastToAllClients(sessionToken,'SceneResponse', res);
+	updateSessionStatus("ended", sessionToken);
+	removeStageManager(sessionToken);
+	clearWebTokenRefreshInterval(sessionToken);
+	clearSpotifyTokens(sessionToken);
 }
 
 async function initializeKaraokeQueueProcessingIntervals() {
+	console.log("Initializing karaoke queue processing intervals...");
 	setInterval(async () => {
 		const trackRequest = await getNextRequestedKaraokeTrack2Process();
 
@@ -412,6 +469,24 @@ async function initializeKaraokeQueueProcessingIntervals() {
 	}, 10000);
 }
 
-server.listen(config.listening_port, () => {
-	console.log(`listening on port: ${config.listening_port}`);
-});
+async function checkProcessingServerHealth() {
+	return new Promise(async (resolve) => {
+		const hostname = config.km_audio_processor_host;
+      	const port = config.km_audio_processor_port;
+
+		const URL = `http://${hostname}:${port}/KMAudioSeparator/healthcheck`;
+		fetch (URL, {method: "GET"})
+		.then(async res => {
+			if (res.status === 200) resolve({healthy: true, errMsg: ""});
+			else {
+				const errMsg = await res.json();
+				resolve({healthy: false, errMsg: errMsg});
+			}
+		})
+		.catch(() => {
+			resolve({healthy: false, errMsg: "Unable to reach server"})
+		})
+	})
+}
+
+initialize();

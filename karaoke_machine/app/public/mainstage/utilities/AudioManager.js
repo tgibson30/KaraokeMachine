@@ -7,7 +7,7 @@ export class AudioManager {
         this.targetTrackId = undefined;
         this.targetSource = undefined;
         this.targetVolume = 0;
-        this.fadeTime = 3000;
+        this.fadeTime = 0;//3000;
         this.startPos = undefined;
         this.autoPlay = undefined;
         

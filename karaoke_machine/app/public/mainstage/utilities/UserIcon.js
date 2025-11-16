@@ -12,11 +12,17 @@ export class UserIcon {
         this.size = size;
         this.name = (userData.name.length > 6)?userData.name.slice(0,6)+"...":userData.name;
         this.initials = userData.name.indexOf(" ") > -1?userData.name.charAt(0).toUpperCase() + userData.name.charAt(userData.name.indexOf(" ") + 1).toUpperCase():userData.name.charAt(0).toUpperCase();
+        this.image = undefined;
         this.iconColor = userData.iconColor;
-        this.ringColor = config.secondary_color;
+        this.ringColor = userData.iconColor;
         this.showName = (params?.showName===true || params?.showName===false)?params.showName:false;
         this.phase = 0;
         this.animationTime = params?.animationTime?params.animationTime:2000
+
+        if (userData.imageSrc) {
+            this.image = new Image();
+            this.image.src = userData.imageSrc;
+        }
     }
 
     // update(timedelta) {
@@ -46,19 +52,25 @@ export class UserIcon {
         ctx.fill();
         ctx.closePath();
 
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = (3.5*this.size/35)+"rem " + this.font;
-        textMetrics = ctx.measureText(this.initials);
-        textWidth = textMetrics.width;
-        textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
-        if (this.initials.length > 1) {
-            ctx.font = (0.8*3.5*this.size/35)+"rem " + this.font;
-            ctx.fillText(this.initials, -0.8*textWidth/2, 0.8*textHeight/3);
+        if (this.image) {
+            const imageSize = this.size*1.9;
+            ctx.drawImage(this.image, -imageSize/2, -imageSize/2, imageSize, imageSize);
         } else {
-            ctx.fillText(this.initials, -textWidth/2, textHeight/3);
+            ctx.fillStyle = "#FFFFFF";
+            ctx.font = (3.5*this.size/35)+"rem " + this.font;
+            textMetrics = ctx.measureText(this.initials);
+            textWidth = textMetrics.width;
+            textHeight = textMetrics.fontBoundingBoxAscent + textMetrics.fontBoundingBoxDescent;
+            if (this.initials.length > 1) {
+                ctx.font = (0.8*3.5*this.size/35)+"rem " + this.font;
+                ctx.fillText(this.initials, -0.8*textWidth/2, 0.8*textHeight/3);
+            } else {
+                ctx.fillText(this.initials, -textWidth/2, textHeight/3);
+            }
         }
 
         if (this.showName) {
+            ctx.fillStyle = "#FFFFFF";
             ctx.font = "2rem " + this.font;
             textMetrics = ctx.measureText(this.name);
             textWidth = textMetrics.width;

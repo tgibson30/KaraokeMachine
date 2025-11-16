@@ -61,21 +61,6 @@ app.post("/KMAudioSeparator/upload/:filename", async (req, res) => {
         res.status(200).send(JSON.stringify("File uploaded successfully"));
         console.log("File uploaded", filename);
 
-        // processAudio(trackId)
-        // .then (() => {
-        //     sendAudioFilesToServer(trackId)
-        //     .then(() => {
-        //         deleteFile(`/app/input/${trackId}.mp3`);
-        //         deleteFile(`/app/output/${trackId}`);
-        //     }).catch(err => {
-        //         console.error(`There was an error sending audio files for trackId '${trackId}'`, err);
-        //             signalProcessingErrorToServer(trackId);
-        //     });
-        // }).catch(err => {
-        //     console.error(`There was an error processing audio files for trackId '${trackId}'`, err);
-        //     signalProcessingErrorToServer(trackId);
-        // })
-
         try {
             await processAudio(trackId);
             await sendAudioFilesToServer(trackId);
@@ -95,6 +80,10 @@ app.post("/KMAudioSeparator/upload/:filename", async (req, res) => {
         console.log("Error uploading file", filename);
     });
 })
+
+app.use('/KMAudioSeparator/healthcheck', async (req, res) => {
+    res.sendStatus(200);
+});
 
 async function processAudio(trackId) {
     return new Promise(async (resolve, reject) => {

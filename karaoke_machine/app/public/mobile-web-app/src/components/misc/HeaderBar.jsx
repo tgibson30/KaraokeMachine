@@ -20,7 +20,7 @@ export default function HeaderBar({header}) {
         position: 'relative',
         height: 0,
         justifySelf: 'left',
-        top: -45, right: '-90%'
+        top: -50, right: '-90%'
     }
 
     const titleStyle = {
@@ -34,14 +34,14 @@ export default function HeaderBar({header}) {
 
     useEffect(() => {
         const savedSessionVars = loadSessionVariables();
-        if (savedSessionVars?.name && savedSessionVars?.iconColor) setUserData({name: savedSessionVars.name, iconColor: savedSessionVars.iconColor});
+        if (savedSessionVars?.name && savedSessionVars?.iconColor) setUserData({name: savedSessionVars.name, imageSrc: savedSessionVars.imageSrc, iconColor: savedSessionVars.iconColor});
     },[]);
 
     return  <>
         <div style={{width: '100%', alignContent:'center'}}>
             <div style={headerStyle}>
                 <h1 style={titleStyle}>{header}</h1>
-                {userData?<div style={headerIconStyle}><UserIcon userData={userData} size={56}/></div>:<></>}
+                {userData?<div style={headerIconStyle}><UserIcon userData={userData} size={72}/></div>:<></>}
             </div>
         </div>
     </>

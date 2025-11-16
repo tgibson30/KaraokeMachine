@@ -1,4 +1,4 @@
-import { saveSessionVariables } from "../shared/sessionVariableUtils.js";
+import { loadSessionVariables, saveSessionVariables } from "../shared/sessionVariableUtils.js";
 import { DEBUG_MODE } from "../shared/settings.js";
 import { SpotifyPlayer } from "./utilities/SpotifyPlayer.js";
 
@@ -34,10 +34,15 @@ export function setupSocketEvents(socket) {
     });
 
     socket.on("ClientCredentials", (callback) => {
+        const sessionVars = loadSessionVariables();
+        // pass back the saved clientId and sessionToken if we haven't set the global vars yet
+        const clientId = CLIENTID?CLIENTID:sessionVars.clientId;
+        const sessionToken = SESSIONTOKEN?SESSIONTOKEN:sessionVars.sessionToken;
+
         const res = {
-            clientId: CLIENTID,
+            clientId: clientId,
             clientType: "display",
-            sessionToken: SESSIONTOKEN
+            sessionToken: sessionToken
         }
         callback(res);
     });

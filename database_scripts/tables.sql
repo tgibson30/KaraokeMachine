@@ -22,9 +22,9 @@ CREATE TABLE Clients (
     ClientType varchar(20),
     SessionKey int,
     SocketConnectionId  varchar(20),
-    StartTime datetime NOT NULL,
-    EndTime datetime,
-    Status varchar(50) NOT NULL
+    -- StartTime datetime NOT NULL,
+    -- EndTime datetime,
+    Status varchar(20) NOT NULL
 );
 
 DROP TABLE IF EXISTS TrackCache;
