@@ -2,7 +2,7 @@ const { exec } = require('child_process');
 
 async function findFile(directory, fileName) {
     return new Promise(async (resolve) => {
-        const fs = require('fs');
+        const fs = require('fs-extra');
 
         fs.readdir(directory, (err, files) => {
             if (err) {

@@ -6,13 +6,18 @@ services:
     expose:
       - '8080'
     volumes:
-      - ./app/input:/app/input
-      - ./app/output:/app/output
+      - ./app/staging:/app/staging
+      - ./app/outgoing:/app/outgoing
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - GLOBAL_ROOT_DIRECTORY=${PWD}/app
-      - DEV_MODE="TRUE"
+    secrets:
+      - secrets.json
     develop:
       watch:
         - action: rebuild
           path: ./app/src
+
+secrets:
+  secrets.json:
+    file: ./secrets.json

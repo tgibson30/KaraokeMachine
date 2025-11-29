@@ -1,171 +1,213 @@
-const express = require("express")
+import express  from "express";
 const app = express()
-const fs = require('fs');
-const Docker = require('dockerode');
-const { deleteFile, deleteFileIfExists, findFile } = require("./fileUtils");
+import fs from 'fs-extra';
+import { buildDockerImages, downloadLyrics, downloadTrack, splitAudio } from "./DockerUtils.js";
+import config from './config.json' with { type: "json" };
+import { TrackRequest } from "./TrackRequest.js";
+import { validateLyrics } from "./LyricsValidator.js";
 
-const config = require('./config.json');
+const baseKaraokeServerInternalURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal`;
+const localStagingDirectory = "/app/staging";
+const localOutgoingDirectory = "/app/outgoing";
 
-const DEV_MODE = process.env.DEV_MODE.toUpperCase().replaceAll('"','') === 'TRUE';
-if(DEV_MODE) {
+const requestQueue = [];
+const requestBatch = [];
+
+if(config.dev_mode) {
     console.warn("***** Application is running in development mode! *****");
     console.warn("This mode has the following changes in behavior:");
    
     console.warn("- NODE_TLS_REJECT_UNAUTHORIZED is disabled");
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = 0;
+    console.warn("- Logging level is verbose")
     
-    console.warn('Set DEV_MODE to "FALSE" in docker-compose.yml to run in normal operation.');
+    console.warn('Set dev_mode to "FALSE" in config.json to run in normal operation.');
     console.warn("*******************************************************");
+     console.warn();
 }
 
-const docker = new Docker();
-const dockerImage = 'beveradb/audio-separator:gpu';
-const dockerConfig = {
-        HostConfig: {
-            Binds: [`${process.env.GLOBAL_ROOT_DIRECTORY}:/app`],
-            Privileged: true,
-            DeviceRequests: [
-                {
-                  Count: -1,
-                  Driver: "nvidia",
-                  Capabilities: [["gpu"]],
-                },
-            ],
-            AutoRemove: true
-        }
-    };
+async function setupServer() {
+    try {
+        await buildDockerImages();
+    } catch (err) {
+        console.error("Error building Docker images:",err);
+        return; // don't continue startup if there's an issue building the images
+    }
+    fs.emptyDirSync(localStagingDirectory);
+    setInterval(processQueue, 20000);
+    app.listen(config.listening_port, () => {
+        console.log(`Server running on port ${config.listening_port}`);
+    });
+}
 
 app.use(express.json());
 
-app.post("/KMAudioSeparator/upload/:filename", async (req, res) => {
-    const filename = req.params.filename;
-    const trackId = filename.slice(filename, filename.indexOf('.'));
-    console.log(`Audio processing request recieved. TrackId '${trackId}'`);
-    
-    const dest = fs.createWriteStream(`/app/input/${filename}`);
+app.post("/KMAudioProcessor/request/karaoketrack", async (req, res) => {
+    const id = req?.body?.id;
+    const name = req?.body?.name;
+    const artist = req?.body?.artist;
 
-    req.pipe(dest);
+    if (!id || !name || !artist) {
+        res.status(401).json({ status: "rejected", msg: 'Bad request.' });
+        return;
+    }
+    if (requestQueue.length >= config.max_queue_size) {
+        res.status(401).json({ status: "rejected", msg: `Max request queue size (${max_queue_size}) reached. Try again later.` });
+        return;
+    }
+    if (requestQueue.some((request) => request.id === id)) {
+        res.status(401).json({ status: "rejected", msg: "Request is still in queue for processing." });
+        return;
+    }
+    const path = karaokeTrackExists(id);
+    if (path) {
+        res.status(200).json({ status: "fulfilled", msg: "Request has already been processed.", track: collectTrackInfo(id, name, artist, path) }); 
+        return;
+    }
 
-    dest.on('drain', () => {
-        req.resume();
-    });
-
-    dest.on('error', (err) => {
-        dest.close();
-        res.status(500).send(JSON.stringify("Error to uploading file"));
-        console.log("Error uploading file", filename, err);
-    });
-
-    req.on('end', async () => {
-        dest.close();
-        res.status(200).send(JSON.stringify("File uploaded successfully"));
-        console.log("File uploaded", filename);
-
-        try {
-            await processAudio(trackId);
-            await sendAudioFilesToServer(trackId);
-        } catch (err) {
-            console.error(`There was an error handling trackId '${trackId}'`, err);
-            signalProcessingErrorToServer(trackId);
-        } finally {
-            deleteFile(`/app/input/${trackId}.mp3`);
-            deleteFileIfExists('/app/output',`${trackId}_instrumental.mp3`);
-            deleteFileIfExists('/app/output',`${trackId}_vocals.mp3`);
-        }
-    });
-
-    req.on('error', () => {
-        dest.close();
-        res.status(500).send(JSON.stringify("Error uploading file"));
-        console.log("Error uploading file", filename);
-    });
+    requestQueue.push(new TrackRequest(id, name, artist));
+    res.status(200).json({ status: "acknowledged", msg: "Request is now in queue." });
 })
 
-app.use('/KMAudioSeparator/healthcheck', async (req, res) => {
-    res.sendStatus(200);
-});
+function processQueue() {
+    if (requestBatch.length > 0 || requestQueue.length <= 0) return;
 
-async function processAudio(trackId) {
+    console.log("Starting new batch...")
+    const batchSize = Math.min(requestQueue.length, config.request_batch_size);
+    for (let i = 0; i < batchSize; i++) {
+        const request = requestQueue.shift();
+        request.markInProgress();
+        requestBatch.push(request);
+    }
+    sendRequestStatusUpdate(requestBatch);
+
+    prepareKaraokeTracks(requestBatch)
+    .then(() => {
+        sendRequestStatusUpdate(requestBatch);
+        console.log("Moving successful requests to outgoing directory.");
+        for (const track of requestBatch) {
+            if (track.isReady()) {
+                const dest = `${localOutgoingDirectory}/${track.id}`
+                fs.ensureDirSync(`${localOutgoingDirectory}/${track.id}`);
+                fs.moveSync(track.rawTrackPath, track.rawTrackPath.replace(localStagingDirectory, dest));
+                fs.moveSync(track.vocalsPath, track.vocalsPath.replace(localStagingDirectory, dest));
+                fs.moveSync(track.instrumentalPath, track.instrumentalPath.replace(localStagingDirectory, dest));
+                fs.moveSync(track.lyricsPath, track.lyricsPath.replace(localStagingDirectory, dest));
+            }
+        }
+        fs.emptyDirSync(localStagingDirectory); // clean up files left over from failed requests
+        console.log("Local staging directory cleared.");
+        requestBatch.length = 0;
+        console.log("Ready for next batch.");
+    })
+    .catch((err) => {
+        for (const request of requestBatch) {
+            request.markFailed(`Error encountered while processing batch: ${err}`);
+        }
+        sendRequestStatusUpdate(requestBatch);
+        fs.emptyDirSync(localStagingDirectory);
+        console.log("Local staging directory cleared.");
+        requestBatch.length = 0;
+        console.log("Ready for next batch.");
+    })
+}
+
+async function prepareKaraokeTracks(requestBatch) {
     return new Promise(async (resolve, reject) => {
         try {
-            const images = await docker.listImages();
-            const imageExists = images.some(image => image.RepoTags.some(tag => tag.includes(dockerImage)));
-            if (!imageExists) {
-                console.log(`Pulling Docker image '${dockerImage}'...`);
-                await docker.pull(dockerImage);
-                console.log(`Image pulled!`);
+            await downloadTrack(requestBatch);
+            for (const request of requestBatch) {
+                if (request.isFailed()) {
+                    continue;
+                }
+                getValidatedLyrics(request, () => separateAudio(request, () => onComplete(request, requestBatch, resolve)));
             }
-
-            const cmd = ['audio-separator',
-                `/app/input/${trackId}.mp3`,
-                '--output_dir', '/app/output',
-                '--custom_output_names', `{"Instrumental": "${trackId}_instrumental", "Vocals": "${trackId}_vocals"}`,
-                '--output_format', 'MP3'
-            ];
-            
-            console.log('Running docker command:',cmd);
-            const output  = await docker.run(dockerImage, cmd, process.stdout, dockerConfig);
-
-            const outputFilesExist = (await findFile('/app/output',`${trackId}_instrumental.mp3`) && await findFile('/app/output',`${trackId}_vocals.mp3`));
-            
-            if (!outputFilesExist) {
-                reject(new Error('Error: Output files not found.'));
-            } else if (output[0].StatusCode !== 0) {
-                reject(new Error(`Error: Unsuccessful status code received from audio separator: ${output[0].StatusCode}`));
-            } else {
-                resolve();
-            }
-
         } catch (err) {
-            reject(err);
+            reject(`Error encountered while downloading tracks: ${err}`);
         }
     })
 }
 
-async function sendAudioFilesToServer(trackId) {
-    return new Promise(async (resolve, reject) => {
-        const serverStatusOK = await checkKaraokeServerHealth();
-        if (!serverStatusOK) {
-            reject("Karaoke server status is unhealthy");
-            return;
-        }
+function onComplete(request, requestBatch, callback) {
+    if (!request.isFailed()) {
+        request.markReady();
+    } 
+    const allRequestsResolved = !requestBatch.some(request => request.isInProgress())
+    if (allRequestsResolved) {
+        console.log("Request batch complete.");
+        if (config.dev_mode) console.log(requestBatch);
+        callback();
+    }
+}
 
-        const accFilePath = `/app/output/${trackId}_instrumental.mp3`;
-        const accURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/instrumental/${trackId}`;
-        
-        const acc_rs = fs.createReadStream(accFilePath);
-        acc_rs.on('error', err => {
-            reject(err);
-        });
-
-        console.log("Sending instrumental file to server:`", accURL);
+async function separateAudio(request, nextStep) {
+    if (!request.isFailed()) {
         try {
-            const res = await fetch(accURL, {method: "POST", body: acc_rs, duplex: "half"});
-            console.log(res)
-            console.log("Instrumental file for successfully sent to server");
-        } catch {
-            console.log("ERROR!!!");
-            reject(err);
-        }
-
-        const vocFilePath = `/app/output/${trackId}_vocals.mp3`;
-        const vocURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal/processedTrack/vocals/${trackId}`;
-        
-        const voc_rs = fs.createReadStream(vocFilePath);
-        voc_rs.on('error', err => {
-            reject(err);
-        });
-        
-        console.log("Sending vocals file to server:`", vocURL);
-        try {
-            await fetch(vocURL, {method: "POST", body: voc_rs, duplex: "half"});
-            console.log("Vocals file for trackId successfully sent to server");
+            await splitAudio(request);
         } catch (err) {
-            reject(err);
-        };
+            request.markFailed(`Unable to separate audio for track: ${err}`);
+        }
+    }
+    nextStep();
+}
 
-        resolve();
-    })
+async function getValidatedLyrics(request, nextStep) {
+    if (request.isFailed()) {
+        nextStep();
+        return;
+    }
+
+    let validLyrics;
+    if (request.lyricsPath) {
+        validLyrics = await validateLyrics(request);
+        if (!validLyrics) {
+            fs.removeSync(`${localStagingDirectory}/${request.id}.lrc`);
+            request.lyricsPath = "";
+            try {
+                await downloadLyrics(request);
+                validLyrics = await validateLyrics(request);
+                if (!validLyrics) {
+                    request.markFailed("Unable to retrieve valid lyrics for track.");
+                }
+            } catch (err) {
+                request.markFailed(`Unable to retrieve valid lyrics for track: ${err}`);
+            }
+        }
+    } else {
+        try {
+            await downloadLyrics(request);
+            validLyrics = await validateLyrics(request);
+            if (!validLyrics) {
+                request.markFailed("Unable to retrieve valid lyrics for track.");
+            }
+        } catch (err) {
+            request.markFailed(`Unable to retrieve valid lyrics for track: ${err}`);
+        }
+    }
+    nextStep();
+}
+
+function karaokeTrackExists(trackId) {
+    if (fs.pathExistsSync(`${localOutgoingDirectory}/${trackId}`))
+        return `${localOutgoingDirectory}/${trackId}`;
+    else
+        return "";
+}
+
+function collectTrackInfo(id, name, artist, path) {
+    const track = new TrackRequest(id, name, artist);
+    track.populateTrackInfoFromPath(path);
+    return track;
+}
+
+async function sendRequestStatusUpdate(requestBatch) {
+    try {
+        const URL = `${baseKaraokeServerInternalURL}/request_status/${trackId}`;
+        await fetch(URL, {
+            method: "POST",
+            body: JSON.stringify(requestBatch)
+        });
+    } catch (err) {}
 }
 
 async function signalProcessingErrorToServer(trackId) {
@@ -174,6 +216,7 @@ async function signalProcessingErrorToServer(trackId) {
         await fetch(URL, {method: "POST"});
     } catch (err) {}
 }
+
 
 async function checkKaraokeServerHealth() {
     return new Promise(async (resolve) => {
@@ -187,6 +230,6 @@ async function checkKaraokeServerHealth() {
     })
 }
 
-app.listen(config.listening_port, () => {
-    console.log(`Server running on port ${config.listening_port}`);
-});
+
+
+setupServer();

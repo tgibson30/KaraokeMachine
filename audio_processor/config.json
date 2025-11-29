@@ -1,5 +1,8 @@
 {
-    "listening_port": 8080,
-    "karaoke_server_host": "minecraftobsidian.ddns.net",
-    "karaoke_server_port": 25565
+    "listening_port": <LISTENING_PORT_NUMBER>,
+    "karaoke_server_host":  "<KARAOKE_WEB_SERVER_HOST_NAME>",
+    "karaoke_server_port": <KARAOKE_WEB_SERVER_PORT_NUMBER>,
+    "request_batch_size": 4,
+    "max_queue_size": 50,
+    "dev_mode": false
 }
