@@ -1,6 +1,9 @@
 services:
-  km_processor:
-    build: .
+  km-audio-processor:
+    build:
+      context: ./app/src
+      dockerfile: Main.Dockerfile
+    container_name: km_audio_processor
     ports:
       - '8080:8080'
     expose:
@@ -17,7 +20,35 @@ services:
       watch:
         - action: rebuild
           path: ./app/src
+    depends_on:
+      - audio-transcription
+
+  audio-transcription:
+    build:
+      context: ./app/src
+      dockerfile: whisper_transcription.Dockerfile
+    container_name: audio_transcription
+    ports:
+      - "8000:8000"
+    volumes:
+      - whisper-cache:/models
+      - ./app/staging:/audio
+    environment:
+      WHISPER_MODEL_SIZE: large-v3
+      WHISPER_DEVICE: cuda
+      WHISPER_COMPUTE_TYPE: float16
+      WHISPER_BEAM_SIZE: 5
+      WHISPER_VAD_FILTER: "false"
+      WHISPER_WORD_TIMESTAMPS: "false"
+      ALLOWED_AUDIO_ROOT: /audio
+      MODEL_CACHE_DIR: /models
+      LOG_LEVEL: INFO
+    gpus: all
+    restart: unless-stopped
 
 secrets:
   secrets.json:
     file: ./secrets.json
+
+volumes:
+  whisper-cache:

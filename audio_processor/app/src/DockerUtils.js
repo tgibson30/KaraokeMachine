@@ -1,10 +1,9 @@
 import Dockerode from 'dockerode'
 import fs from 'fs-extra'
 import config from './config.json' with { type: "json" };
+import { localStagingDirectory, globalStagingDirectory } from './constsUtils.js';
 
 const docker = new Dockerode();
-const localStagingDirectory = "/app/staging";
-const globalStagingDirectory = `${process.env.GLOBAL_ROOT_DIRECTORY}/staging`;
 
 const trackDownloaderImage = 'spotdl/spotify-downloader:latest';
 const trackDownloaderDockerFileName = 'spotdl.Dockerfile';
@@ -170,7 +169,7 @@ export async function downloadTrack(requestBatch) {
                     }
                     const lyricsPath = `${localStagingDirectory}/${track.id}.lrc`
                     if (await fs.pathExists(lyricsPath)) {
-                        track.lyricsPath = lyricsPath;
+                        track.referenceLyricsPath = lyricsPath;
                     }
                     console.log(`Track ${track.id} successfully downloaded!`);
                 }
@@ -206,7 +205,7 @@ export async function downloadLyrics(track) {
                     if (await fs.pathExists(`${localStagingDirectory}/${track.id}.lrc`)) {
                         const lyricsFilePath = `${localStagingDirectory}/${track.id}.lrc`
                         console.log(`Lyrics for track ${track.id} successfully downloaded! ${lyricsFilePath}`);
-                        track.lyricsPath = lyricsFilePath;
+                        track.referenceLyricsPath = lyricsFilePath;
                         resolve();
                     } else {
                         reject(`File was not found in expected directory.`);

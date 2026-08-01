@@ -1,10 +1,10 @@
 import express  from "express";
 const app = express()
 import fs from 'fs-extra';
-import { buildDockerImages, downloadLyrics, downloadTrack, splitAudio } from "./DockerUtils.js";
+import { buildDockerImages, downloadTrack, splitAudio } from "./DockerUtils.js";
 import config from './config.json' with { type: "json" };
 import { TrackRequest } from "./TrackRequest.js";
-import { validateLyrics } from "./LyricsValidator.js";
+import { getRefinedLyrics } from "./LyricsValidator.js";
 
 const baseKaraokeServerInternalURL = `https://${config.karaoke_server_host}:${config.karaoke_server_port}/KaraokeMachine/internal`;
 const localStagingDirectory = "/app/staging";
@@ -92,7 +92,9 @@ function processQueue() {
                 fs.moveSync(track.rawTrackPath, track.rawTrackPath.replace(localStagingDirectory, dest));
                 fs.moveSync(track.vocalsPath, track.vocalsPath.replace(localStagingDirectory, dest));
                 fs.moveSync(track.instrumentalPath, track.instrumentalPath.replace(localStagingDirectory, dest));
-                fs.moveSync(track.lyricsPath, track.lyricsPath.replace(localStagingDirectory, dest));
+                fs.moveSync(track.lyricsPath, track.refinedLyricsPath.replace(localStagingDirectory, dest));
+            } else {
+                console.log(`There was an error encountered while processing track ${track}: ${statusMsg}`)
             }
         }
         fs.emptyDirSync(localStagingDirectory); // clean up files left over from failed requests
@@ -120,7 +122,7 @@ async function prepareKaraokeTracks(requestBatch) {
                 if (request.isFailed()) {
                     continue;
                 }
-                getValidatedLyrics(request, () => separateAudio(request, () => onComplete(request, requestBatch, resolve)));
+                getSyncedLyrics(request, () => separateAudio(request, () => onComplete(request, requestBatch, resolve)));
             }
         } catch (err) {
             reject(`Error encountered while downloading tracks: ${err}`);
@@ -151,38 +153,9 @@ async function separateAudio(request, nextStep) {
     nextStep();
 }
 
-async function getValidatedLyrics(request, nextStep) {
-    if (request.isFailed()) {
-        nextStep();
-        return;
-    }
-
-    let validLyrics;
-    if (request.lyricsPath) {
-        validLyrics = await validateLyrics(request);
-        if (!validLyrics) {
-            fs.removeSync(`${localStagingDirectory}/${request.id}.lrc`);
-            request.lyricsPath = "";
-            try {
-                await downloadLyrics(request);
-                validLyrics = await validateLyrics(request);
-                if (!validLyrics) {
-                    request.markFailed("Unable to retrieve valid lyrics for track.");
-                }
-            } catch (err) {
-                request.markFailed(`Unable to retrieve valid lyrics for track: ${err}`);
-            }
-        }
-    } else {
-        try {
-            await downloadLyrics(request);
-            validLyrics = await validateLyrics(request);
-            if (!validLyrics) {
-                request.markFailed("Unable to retrieve valid lyrics for track.");
-            }
-        } catch (err) {
-            request.markFailed(`Unable to retrieve valid lyrics for track: ${err}`);
-        }
+async function getSyncedLyrics(request, nextStep) {
+    if (!request.isFailed()) {
+        await getRefinedLyrics(request)
     }
     nextStep();
 }

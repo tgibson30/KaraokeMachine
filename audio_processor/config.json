@@ -1,8 +1,12 @@
 {
-    "listening_port": <LISTENING_PORT_NUMBER>,
-    "karaoke_server_host":  "<KARAOKE_WEB_SERVER_HOST_NAME>",
-    "karaoke_server_port": <KARAOKE_WEB_SERVER_PORT_NUMBER>,
+    "listening_port": 1234,
+    "karaoke_server_host": "<hostname>",
+    "karaoke_server_port": 1234,
+    "audio_transcrber_port": 1234,
+    "openAI_model": "gpt-4",
+    "openAI_reasoning_effort": "medium",
     "request_batch_size": 4,
+    "accepatable_reference_lyrics_score": 80,
     "max_queue_size": 50,
-    "dev_mode": false
+    "dev_mode": true
 }
