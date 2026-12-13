@@ -3,10 +3,21 @@
     "version": "1.0.0",
     "author": "Travis Gibson",
     "type": "module",
+    "scripts": {
+        "typecheck": "tsc --project tsconfig.json",
+        "typecheck:watch": "tsc --project tsconfig.json --watch"
+    },
     "dependencies": {
         "dockerode": "latest",
         "express": "latest",
-        "openai": "latest",
-        "fs-extra": "latest"
+        "fs-extra": "latest",
+        "openai": "latest"
+    },
+    "devDependencies": {
+        "@types/dockerode": "4.0.2",
+        "@types/express": "5.0.6",
+        "@types/fs-extra": "11.0.4",
+        "@types/node": "20.19.43",
+        "typescript": "5.9.3"
     }
 }

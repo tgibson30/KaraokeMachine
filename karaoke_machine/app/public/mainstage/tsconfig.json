@@ -1,0 +1,21 @@
+{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "moduleDetection": "legacy",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["spotify-web-playback-sdk", "youtube"]
+  },
+  "include": ["**/*.js", "**/*.ts", "../shared/*.js", "../shared/*.ts"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*_old.*",
+    "sessionVariables.js",
+    "utilities/qrcode.js"
+  ]
+}

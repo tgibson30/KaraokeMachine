@@ -2,6 +2,10 @@
 *.session.sql
 *.lrc
 package-lock.json
+!karaoke_machine/app/src/package-lock.json
+!audio_processor/app/src/package-lock.json
+!karaoke_machine/app/public/mobile-web-app/package-lock.json
+!karaoke_machine/app/public/mainstage/package-lock.json
 secrets.json
 spotify_client_id.json
 *.cert
@@ -9,6 +13,7 @@ spotify_client_id.json
 *.key
 *_old.*
 scratchpad
+config.json
 
 
 # Logs

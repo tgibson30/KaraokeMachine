@@ -1,0 +1,15 @@
+{
+  "name": "karaoke-machine-tooling",
+  "private": true,
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "tooling:install": "npm --prefix karaoke_machine/app/public/mobile-web-app install && npm --prefix karaoke_machine/app/src install && npm --prefix audio_processor/app/src install && npm --prefix karaoke_machine/app/public/mainstage install",
+    "typecheck": "npm run typecheck:mobile && npm run typecheck:server && npm run typecheck:audio && npm run typecheck:stage",
+    "typecheck:mobile": "npm --prefix karaoke_machine/app/public/mobile-web-app run typecheck",
+    "typecheck:server": "npm --prefix karaoke_machine/app/src run typecheck",
+    "typecheck:audio": "npm --prefix audio_processor/app/src run typecheck",
+    "typecheck:stage": "npm --prefix karaoke_machine/app/public/mainstage run typecheck"
+  }
+}
